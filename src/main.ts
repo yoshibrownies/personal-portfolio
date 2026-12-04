@@ -22,6 +22,8 @@ let lenis: Lenis | null = null;
 if (!reduceMotion) {
   lenis = new Lenis({ duration: 1.15, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)) });
   lenis.on('scroll', ScrollTrigger.update);
+  // page position + speed feed the 3D field (orbit, dust parallax, turbulence)
+  lenis.on('scroll', (l: Lenis) => field?.setScroll(l.progress, l.velocity));
   gsap.ticker.add((time) => lenis?.raf(time * 1000));
   gsap.ticker.lagSmoothing(0);
 }
@@ -172,7 +174,10 @@ if (!reduceMotion) {
     });
   });
 
+  // Elements with their own 3D choreography below skip the generic fade-up.
+  const custom = '.project, .role, .timeline, .skills';
   gsap.utils.toArray<HTMLElement>('[data-reveal]').forEach((el) => {
+    if (el.matches(custom)) return;
     gsap.from(el, {
       opacity: 0,
       y: 32,
@@ -182,13 +187,109 @@ if (!reduceMotion) {
     });
   });
 
-  // Hero name drifts up and fades as the first chapter takes over.
-  gsap.to('.hero-name', {
-    yPercent: -18,
-    opacity: 0.15,
-    ease: 'none',
-    scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true },
+  // Hero: the name lines split apart in depth as you leave the first screen.
+  const heroScrub = { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true };
+  gsap.to('.hero-name', { yPercent: -18, opacity: 0.12, ease: 'none', scrollTrigger: heroScrub });
+  gsap.to('.hero-name .line:nth-child(1)', { xPercent: -10, ease: 'none', scrollTrigger: heroScrub });
+  gsap.to('.hero-name .line:nth-child(2)', { xPercent: 12, ease: 'none', scrollTrigger: heroScrub });
+  gsap.to('.hero-bottom', { yPercent: 30, opacity: 0, ease: 'none', scrollTrigger: { ...heroScrub, start: '20% top' } });
+
+  // Section titles drift against the scroll, so type and particles sit on different planes.
+  gsap.utils.toArray<HTMLElement>('.section-head').forEach((el) => {
+    gsap.fromTo(
+      el,
+      { y: 70 },
+      { y: -50, ease: 'none', scrollTrigger: { trigger: el, start: 'top bottom', end: 'bottom top', scrub: true } },
+    );
   });
+
+  // Project rows swing up out of depth, tracking the scroll position.
+  gsap.utils.toArray<HTMLElement>('.project').forEach((el) => {
+    gsap.fromTo(
+      el,
+      { rotateX: -32, y: 90, z: -180, opacity: 0, transformPerspective: 1100, transformOrigin: '50% 100%' },
+      {
+        rotateX: 0,
+        y: 0,
+        z: 0,
+        opacity: 1,
+        ease: 'power2.out',
+        scrollTrigger: { trigger: el, start: 'top 100%', end: 'top 60%', scrub: 0.6 },
+      },
+    );
+  });
+
+  // Timeline entries fold in from the right, one after another.
+  gsap.utils.toArray<HTMLElement>('.timeline li').forEach((el) => {
+    gsap.fromTo(
+      el,
+      { rotateY: -24, x: 60, opacity: 0, transformPerspective: 1000, transformOrigin: '100% 50%' },
+      {
+        rotateY: 0,
+        x: 0,
+        opacity: 1,
+        ease: 'power2.out',
+        scrollTrigger: { trigger: el, start: 'top 95%', end: 'top 70%', scrub: 0.6 },
+      },
+    );
+  });
+
+  // Skills appear as a quick cascade.
+  gsap.set('.skills', { opacity: 1 });
+  ScrollTrigger.batch('.skill-list li', {
+    start: 'top 92%',
+    once: true,
+    onEnter: (batch) =>
+      gsap.fromTo(batch, { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.8, ease: 'expo.out', stagger: 0.05 }),
+  });
+
+  // Role cards rotate in from opposite sides, like two doors opening.
+  gsap.utils.toArray<HTMLElement>('.role').forEach((el, i) => {
+    const dir = i % 2 === 0 ? 1 : -1;
+    gsap.fromTo(
+      el,
+      { rotateY: 28 * dir, x: -70 * dir, z: -140, opacity: 0, transformPerspective: 1200, transformOrigin: dir > 0 ? '0% 50%' : '100% 50%' },
+      {
+        rotateY: 0,
+        x: 0,
+        z: 0,
+        opacity: 1,
+        ease: 'power2.out',
+        scrollTrigger: { trigger: el, start: 'top 100%', end: 'top 55%', scrub: 0.6 },
+      },
+    );
+  });
+
+  // Final call to action tips up toward the reader.
+  gsap.fromTo(
+    '.cta-title',
+    { rotateX: -55, yPercent: 40, opacity: 0.15, transformPerspective: 900, transformOrigin: '50% 100%' },
+    {
+      rotateX: 0,
+      yPercent: 0,
+      opacity: 1,
+      ease: 'power2.out',
+      scrollTrigger: { trigger: '.cta-block', start: 'top 95%', end: 'top 45%', scrub: 0.6 },
+    },
+  );
+
+  // Big type leans with scroll speed and settles when scrolling stops.
+  if (lenis) {
+    const leaners = gsap.utils.toArray<HTMLElement>('.section-title, .cta-title');
+    const lean = leaners.map((el) => gsap.quickTo(el, 'skewY', { duration: 0.7, ease: 'power3.out' }));
+    let moving = false;
+    lenis.on('scroll', (l: Lenis) => {
+      const v = gsap.utils.clamp(-4, 4, l.velocity * -0.15);
+      lean.forEach((f) => f(v));
+      moving = true;
+    });
+    gsap.ticker.add(() => {
+      if (moving && lenis && Math.abs(lenis.velocity) < 0.05) {
+        lean.forEach((f) => f(0));
+        moving = false;
+      }
+    });
+  }
 } else {
   root.classList.remove('motion-ready');
 }

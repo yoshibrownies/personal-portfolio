@@ -8,9 +8,57 @@ import {
   Points,
   Scene,
   ShaderMaterial,
+  Vector3,
   WebGLRenderer,
 } from 'three';
 import { brain, helix, lattice, mulberry32, ring } from './shapes';
+
+/* Ashima Arts 3D simplex noise (MIT), used for the flow-field drift. */
+const noise = /* glsl */ `
+  vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
+  vec4 mod289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
+  vec4 permute(vec4 x){return mod289(((x*34.0)+1.0)*x);}
+  vec4 taylorInvSqrt(vec4 r){return 1.79284291400159-0.85373472095314*r;}
+  float snoise(vec3 v){
+    const vec2 C=vec2(1.0/6.0,1.0/3.0);
+    const vec4 D=vec4(0.0,0.5,1.0,2.0);
+    vec3 i=floor(v+dot(v,C.yyy));
+    vec3 x0=v-i+dot(i,C.xxx);
+    vec3 g=step(x0.yzx,x0.xyz);
+    vec3 l=1.0-g;
+    vec3 i1=min(g.xyz,l.zxy);
+    vec3 i2=max(g.xyz,l.zxy);
+    vec3 x1=x0-i1+C.xxx;
+    vec3 x2=x0-i2+C.yyy;
+    vec3 x3=x0-D.yyy;
+    i=mod289(i);
+    vec4 p=permute(permute(permute(i.z+vec4(0.0,i1.z,i2.z,1.0))+i.y+vec4(0.0,i1.y,i2.y,1.0))+i.x+vec4(0.0,i1.x,i2.x,1.0));
+    float n_=0.142857142857;
+    vec3 ns=n_*D.wyz-D.xzx;
+    vec4 j=p-49.0*floor(p*ns.z*ns.z);
+    vec4 x_=floor(j*ns.z);
+    vec4 y_=floor(j-7.0*x_);
+    vec4 x=x_*ns.x+ns.yyyy;
+    vec4 y=y_*ns.x+ns.yyyy;
+    vec4 h=1.0-abs(x)-abs(y);
+    vec4 b0=vec4(x.xy,y.xy);
+    vec4 b1=vec4(x.zw,y.zw);
+    vec4 s0=floor(b0)*2.0+1.0;
+    vec4 s1=floor(b1)*2.0+1.0;
+    vec4 sh=-step(h,vec4(0.0));
+    vec4 a0=b0.xzyw+s0.xzyw*sh.xxyy;
+    vec4 a1=b1.xzyw+s1.xzyw*sh.zzww;
+    vec3 p0=vec3(a0.xy,h.x);
+    vec3 p1=vec3(a0.zw,h.y);
+    vec3 p2=vec3(a1.xy,h.z);
+    vec3 p3=vec3(a1.zw,h.w);
+    vec4 norm=taylorInvSqrt(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));
+    p0*=norm.x;p1*=norm.y;p2*=norm.z;p3*=norm.w;
+    vec4 m=max(0.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.0);
+    m=m*m;
+    return 42.0*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
+  }
+`;
 
 const vertex = /* glsl */ `
   attribute vec3 aA;
@@ -19,6 +67,7 @@ const vertex = /* glsl */ `
   attribute vec3 aD;
   attribute float aSeed;
   attribute float aAccent;
+  attribute float aTint;
 
   uniform float uProgress;
   uniform float uTime;
@@ -27,9 +76,16 @@ const vertex = /* glsl */ `
   uniform vec2 uPointer;
   uniform float uPointerStrength;
   uniform float uAspect;
+  uniform float uVelocity;
+  uniform float uFocus;
 
   varying float vAccent;
+  varying float vTint;
+  varying float vBlur;
   varying float vDepth;
+  varying float vSeed;
+
+  ${noise}
 
   float seg(float p, float i) {
     // per-particle stagger so the morph travels through the cloud
@@ -42,13 +98,17 @@ const vertex = /* glsl */ `
     pos = mix(pos, aC, seg(uProgress, 1.0));
     pos = mix(pos, aD, seg(uProgress, 2.0));
 
-    // slow breathing drift
-    float s = aSeed * 6.2831;
-    pos += 0.025 * vec3(
-      sin(uTime * 0.7 + s * 3.0 + pos.y * 2.0),
-      cos(uTime * 0.6 + s * 2.0 + pos.x * 2.0),
-      sin(uTime * 0.5 + s * 5.0)
+    // Flow field: calm at rest, turbulent mid-morph and while scrolling fast.
+    float f = fract(uProgress);
+    float morph = sin(3.14159265 * f);
+    float amp = 0.045 + morph * 0.42 + uVelocity * 0.3;
+    vec3 q = pos * 0.85 + vec3(0.0, 0.0, uTime * 0.12);
+    vec3 flow = vec3(
+      snoise(q + vec3(aSeed * 0.2, 0.0, 0.0)),
+      snoise(q + vec3(31.4, aSeed * 0.2, 0.0)),
+      snoise(q + vec3(0.0, 17.1, aSeed * 0.2))
     );
+    pos += flow * amp;
 
     vec4 mv = modelViewMatrix * vec4(pos, 1.0);
     vec4 clip = projectionMatrix * mv;
@@ -56,51 +116,118 @@ const vertex = /* glsl */ `
     vec2 diff = (ndc - uPointer) * vec2(uAspect, 1.0);
     float d = length(diff);
     float force = smoothstep(0.42, 0.0, d) * uPointerStrength;
-    mv.xy += normalize(diff + 1e-5) * force * 0.38;
+    mv.xyz += vec3(normalize(diff + 1e-5), 0.6) * force * 0.38;
 
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = uSize * uPixelRatio * (0.55 + aSeed * 0.9) / -mv.z;
+
+    // Depth of field: points away from the focal plane grow and soften.
+    float depth = -mv.z;
+    vBlur = clamp(abs(depth - uFocus) / 3.2, 0.0, 1.0);
+    float size = uSize * (0.45 + aSeed * aSeed * 1.4) * (1.0 + vBlur * 1.8);
+    gl_PointSize = size * uPixelRatio / depth;
 
     vAccent = aAccent;
-    vDepth = clamp((-mv.z - 3.0) / 6.0, 0.0, 1.0);
+    vTint = aTint;
+    vDepth = clamp((depth - 3.0) / 8.0, 0.0, 1.0);
+    vSeed = aSeed;
   }
 `;
 
 const fragment = /* glsl */ `
   uniform vec3 uBone;
+  uniform vec3 uCool;
   uniform vec3 uSignal;
   uniform float uOpacity;
+  uniform float uTime;
   varying float vAccent;
+  varying float vTint;
+  varying float vBlur;
   varying float vDepth;
+  varying float vSeed;
 
   void main() {
-    float d = length(gl_PointCoord - 0.5);
-    float a = smoothstep(0.5, 0.0, d);
-    a *= a;
-    vec3 col = mix(uBone, uSignal, vAccent);
-    float alpha = a * uOpacity * mix(1.0, 0.35, vDepth) * mix(0.55, 1.0, vAccent);
+    float d = length(gl_PointCoord - 0.5) * 2.0;
+    if (d > 1.0) discard;
+    // crisp core + soft halo; blurred points lose the core
+    float core = smoothstep(0.42, 0.0, d);
+    float halo = exp(-d * d * 3.5);
+    float shape = mix(core * 0.85 + halo * 0.35, halo * 0.55, vBlur);
+
+    vec3 base = mix(uBone, uCool, vTint);
+    vec3 col = mix(base, uSignal, vAccent);
+    col += core * 0.15 * (1.0 - vBlur); // hot centre
+
+    float twinkle = 0.78 + 0.22 * sin(uTime * (1.2 + vSeed * 2.6) + vSeed * 60.0);
+    float alpha = shape * uOpacity * twinkle;
+    alpha *= mix(1.0, 0.4, vDepth) / (1.0 + vBlur * 1.6);
+    alpha *= mix(0.6, 1.15, vAccent);
     gl_FragColor = vec4(col, alpha);
   }
 `;
 
-/** Per-chapter placement: x offset, y offset, scale, opacity. */
-type StagePose = { x: number; y: number; scale: number; opacity: number };
+const dustVertex = /* glsl */ `
+  attribute float aSeed;
+  uniform float uTime;
+  uniform float uPixelRatio;
+  uniform float uScroll;
+  varying float vAlpha;
+  void main() {
+    vec3 p = position;
+    // parallax: deeper dust drifts less, so scrolling reads as moving through space
+    float depthFactor = 1.0 - clamp((-p.z) / 18.0, 0.0, 1.0);
+    p.y += uScroll * 9.0 * (0.25 + depthFactor);
+    p.y = mod(p.y + 9.0, 18.0) - 9.0;
+    p.x += sin(uTime * 0.1 + aSeed * 40.0) * 0.15;
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    gl_Position = projectionMatrix * mv;
+    gl_PointSize = (6.0 + aSeed * 14.0) * uPixelRatio / -mv.z;
+    vAlpha = (0.25 + 0.55 * aSeed) * (0.6 + 0.4 * sin(uTime * 0.8 + aSeed * 90.0));
+  }
+`;
+
+const dustFragment = /* glsl */ `
+  uniform vec3 uBone;
+  uniform float uOpacity;
+  varying float vAlpha;
+  void main() {
+    float d = length(gl_PointCoord - 0.5) * 2.0;
+    if (d > 1.0) discard;
+    float a = exp(-d * d * 4.0) * vAlpha * uOpacity;
+    gl_FragColor = vec4(uBone, a);
+  }
+`;
+
+/** Per-chapter staging: where the cloud sits, how big, how bright, and where the camera looks from. */
+type StagePose = {
+  x: number;
+  y: number;
+  scale: number;
+  opacity: number;
+  cam: [number, number, number];
+  tiltX: number;
+};
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export class Field {
   private renderer: WebGLRenderer;
   private scene = new Scene();
-  private camera = new PerspectiveCamera(35, 1, 0.1, 50);
+  private camera = new PerspectiveCamera(35, 1, 0.1, 60);
   private group = new Group();
   private material: ShaderMaterial;
   private geometry = new BufferGeometry();
-  private points: Points;
+  private dustMaterial: ShaderMaterial;
+  private dustGeometry = new BufferGeometry();
   private raf = 0;
   private running = false;
   private lastTime = 0;
   private elapsed = 0;
+  private lookAt = new Vector3();
 
   private targetProgress = 0;
   private progress = 0;
+  private scroll = { target: 0, current: 0, velocity: 0, vTarget: 0 };
+  private spin = 0;
   private pointer = { x: 0, y: 0, tx: 0, ty: 0, strength: 0, tStrength: 0 };
   private mobile = false;
 
@@ -112,22 +239,26 @@ export class Field {
     this.renderer.setClearColor(0x000000, 0);
 
     this.mobile = window.matchMedia('(max-width: 760px)').matches;
-    const count = this.mobile ? 7000 : 16000;
+    const count = this.mobile ? 18000 : 42000;
     const rand = mulberry32(20261204);
 
-    this.geometry.setAttribute('position', new BufferAttribute(brain(count, rand), 3));
-    this.geometry.setAttribute('aA', this.geometry.getAttribute('position'));
+    const a = brain(count, rand);
+    this.geometry.setAttribute('position', new BufferAttribute(a, 3));
+    this.geometry.setAttribute('aA', new BufferAttribute(a, 3));
     this.geometry.setAttribute('aB', new BufferAttribute(lattice(count, rand), 3));
     this.geometry.setAttribute('aC', new BufferAttribute(helix(count, rand), 3));
     this.geometry.setAttribute('aD', new BufferAttribute(ring(count, rand), 3));
     const seeds = new Float32Array(count);
     const accents = new Float32Array(count);
+    const tints = new Float32Array(count);
     for (let i = 0; i < count; i++) {
       seeds[i] = rand();
-      accents[i] = rand() < 0.06 ? 1 : 0;
+      accents[i] = rand() < 0.055 ? 1 : 0;
+      tints[i] = Math.pow(rand(), 2.2);
     }
     this.geometry.setAttribute('aSeed', new BufferAttribute(seeds, 1));
     this.geometry.setAttribute('aAccent', new BufferAttribute(accents, 1));
+    this.geometry.setAttribute('aTint', new BufferAttribute(tints, 1));
 
     this.material = new ShaderMaterial({
       vertexShader: vertex,
@@ -138,21 +269,54 @@ export class Field {
       uniforms: {
         uProgress: { value: 0 },
         uTime: { value: 0 },
-        uSize: { value: this.mobile ? 34 : 30 },
+        uSize: { value: this.mobile ? 26 : 22 },
         uPixelRatio: { value: 1 },
         uPointer: { value: [0, 0] },
         uPointerStrength: { value: 0 },
         uAspect: { value: 1 },
         uOpacity: { value: 0.9 },
-        uBone: { value: new Color('#ece6da') },
+        uVelocity: { value: 0 },
+        uFocus: { value: 7.5 },
+        uBone: { value: new Color('#f1ebdf') },
+        uCool: { value: new Color('#8f98a6') },
         uSignal: { value: new Color('#ff5a1f') },
       },
     });
-
-    this.points = new Points(this.geometry, this.material);
-    this.points.frustumCulled = false;
-    this.group.add(this.points);
+    const points = new Points(this.geometry, this.material);
+    points.frustumCulled = false;
+    this.group.add(points);
     this.scene.add(this.group);
+
+    // Background dust for depth and scroll parallax.
+    const dustCount = this.mobile ? 900 : 2200;
+    const dust = new Float32Array(dustCount * 3);
+    const dustSeed = new Float32Array(dustCount);
+    for (let i = 0; i < dustCount; i++) {
+      dust[i * 3] = (rand() - 0.5) * 24;
+      dust[i * 3 + 1] = (rand() - 0.5) * 18;
+      dust[i * 3 + 2] = -rand() * 18 + 2;
+      dustSeed[i] = rand();
+    }
+    this.dustGeometry.setAttribute('position', new BufferAttribute(dust, 3));
+    this.dustGeometry.setAttribute('aSeed', new BufferAttribute(dustSeed, 1));
+    this.dustMaterial = new ShaderMaterial({
+      vertexShader: dustVertex,
+      fragmentShader: dustFragment,
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 },
+        uPixelRatio: { value: 1 },
+        uScroll: { value: 0 },
+        uOpacity: { value: 0.55 },
+        uBone: { value: new Color('#ece6da') },
+      },
+    });
+    const dustPoints = new Points(this.dustGeometry, this.dustMaterial);
+    dustPoints.frustumCulled = false;
+    this.scene.add(dustPoints);
+
     this.camera.position.set(0, 0, 7.5);
 
     this.resize();
@@ -169,26 +333,32 @@ export class Field {
   private poses(): StagePose[] {
     if (this.mobile) {
       return [
-        { x: 0, y: 0.35, scale: 0.78, opacity: 0.62 },
-        { x: 0, y: -0.3, scale: 0.75, opacity: 0.3 },
-        { x: 0, y: 0, scale: 0.62, opacity: 0.36 },
-        { x: 0, y: 0.3, scale: 0.85, opacity: 0.55 },
+        { x: 0, y: 0.35, scale: 0.78, opacity: 0.66, cam: [0, 0, 7.5], tiltX: 0 },
+        { x: 0, y: -0.2, scale: 0.8, opacity: 0.4, cam: [0, 1.6, 6.6], tiltX: 0.1 },
+        { x: 0, y: 0, scale: 0.66, opacity: 0.42, cam: [1.2, 0.4, 6.8], tiltX: 0 },
+        { x: 0, y: 0.3, scale: 0.85, opacity: 0.32, cam: [0, 0, 6.8], tiltX: 0 },
       ];
     }
     return [
-      { x: 1.25, y: 0.1, scale: 1.05, opacity: 0.95 },
-      { x: 0, y: -0.35, scale: 1.15, opacity: 0.5 },
-      { x: 0.9, y: 0, scale: 0.95, opacity: 0.45 },
-      { x: 1.2, y: 0.05, scale: 1, opacity: 0.8 },
+      { x: 1.25, y: 0.1, scale: 1.05, opacity: 0.95, cam: [0, 0, 7.5], tiltX: 0 },
+      { x: 0, y: -0.25, scale: 1.25, opacity: 0.55, cam: [0, 2.1, 6.4], tiltX: 0.12 },
+      { x: 0.9, y: 0, scale: 1, opacity: 0.42, cam: [1.8, 0.5, 6.6], tiltX: 0 },
+      { x: 1.15, y: 0.05, scale: 0.95, opacity: 0.38, cam: [0, -0.3, 6.6], tiltX: -0.15 },
     ];
   }
 
   setProgress(p: number) {
     this.targetProgress = Math.max(0, Math.min(p, 3));
     if (this.reducedMotion) {
-      this.progress = p;
+      this.progress = this.targetProgress;
       this.renderOnce();
     }
+  }
+
+  /** Page scroll position (0–1) and Lenis velocity (px/frame) drive spin, parallax and turbulence. */
+  setScroll(progress: number, velocity: number) {
+    this.scroll.target = progress;
+    this.scroll.vTarget = Math.min(Math.abs(velocity) / 40, 1);
   }
 
   /** Jump straight to a chapter state and draw one frame (used for debugging and static renders). */
@@ -231,14 +401,17 @@ export class Field {
 
     const k = 1 - Math.pow(0.0015, dt); // frame-rate independent smoothing
     this.progress += (this.targetProgress - this.progress) * k;
+    const s = this.scroll;
+    s.current += (s.target - s.current) * (1 - Math.pow(0.004, dt));
+    s.velocity += (s.vTarget - s.velocity) * (1 - Math.pow(0.02, dt));
+    s.vTarget *= Math.pow(0.05, dt); // decays when Lenis stops reporting
     const p = this.pointer;
     p.x += (p.tx - p.x) * k;
     p.y += (p.ty - p.y) * k;
     p.strength += (p.tStrength - p.strength) * (1 - Math.pow(0.02, dt));
 
-    this.group.rotation.y += dt * 0.06;
-    this.group.rotation.x = -p.y * 0.12;
-    this.group.rotation.z = p.x * 0.05;
+    // idle spin plus extra spin from scroll speed
+    this.spin += dt * (0.06 + s.velocity * 0.9);
 
     this.applyPose(this.elapsed);
     this.renderer.render(this.scene, this.camera);
@@ -252,19 +425,42 @@ export class Field {
     const e = t * t * (3 - 2 * t);
     const a = poses[i];
     const b = poses[i + 1];
-    this.group.position.set(a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e, 0);
-    this.group.scale.setScalar(a.scale + (b.scale - a.scale) * e);
+    const s = this.scroll;
+    const p = this.pointer;
+
+    this.group.position.set(lerp(a.x, b.x, e), lerp(a.y, b.y, e), 0);
+    this.group.scale.setScalar(lerp(a.scale, b.scale, e));
+    // scrolling orbits the object: a full turn and a half over the page
+    this.group.rotation.y = this.spin + s.current * Math.PI * 3;
+    this.group.rotation.x = lerp(a.tiltX, b.tiltX, e) - p.y * 0.12 + s.velocity * 0.15;
+    this.group.rotation.z = p.x * 0.05;
+
+    // camera glides between chapter viewpoints, with a slow dolly over the whole page
+    const dolly = Math.sin(s.current * Math.PI) * 0.6;
+    this.camera.position.set(
+      lerp(a.cam[0], b.cam[0], e) + p.x * 0.25,
+      lerp(a.cam[1], b.cam[1], e) + p.y * 0.15,
+      lerp(a.cam[2], b.cam[2], e) - dolly,
+    );
+    this.lookAt.set(this.group.position.x * 0.35, this.group.position.y * 0.5, 0);
+    this.camera.lookAt(this.lookAt);
 
     const u = this.material.uniforms;
     u.uProgress.value = this.progress;
     u.uTime.value = time;
-    u.uOpacity.value = a.opacity + (b.opacity - a.opacity) * e;
-    u.uPointer.value = [this.pointer.x, this.pointer.y];
-    u.uPointerStrength.value = this.pointer.strength;
+    u.uOpacity.value = lerp(a.opacity, b.opacity, e);
+    u.uPointer.value = [p.x, p.y];
+    u.uPointerStrength.value = p.strength;
+    u.uVelocity.value = s.velocity;
+    u.uFocus.value = this.camera.position.distanceTo(this.group.position);
+
+    const du = this.dustMaterial.uniforms;
+    du.uTime.value = time;
+    du.uScroll.value = s.current;
   }
 
   private renderOnce() {
-    this.group.rotation.set(-0.1, 0.6, 0);
+    this.spin = 0.6;
     this.applyPose(0);
     this.renderer.render(this.scene, this.camera);
   }
@@ -280,6 +476,7 @@ export class Field {
     this.camera.updateProjectionMatrix();
     this.material.uniforms.uPixelRatio.value = dpr;
     this.material.uniforms.uAspect.value = w / h;
+    this.dustMaterial.uniforms.uPixelRatio.value = dpr;
     if (this.reducedMotion || !this.running) this.renderOnce();
   };
 
@@ -315,6 +512,8 @@ export class Field {
     this.canvas.removeEventListener('webglcontextlost', this.onContextLost);
     this.geometry.dispose();
     this.material.dispose();
+    this.dustGeometry.dispose();
+    this.dustMaterial.dispose();
     this.renderer.dispose();
   }
 }
