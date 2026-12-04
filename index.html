@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en-NZ">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Yehoshua Briones — Software engineer in training</title>
+    <meta
+      name="description"
+      content="Portfolio of Yehoshua (Yoshi) Briones: AI agents, TypeScript and Python projects. Incoming Software Engineering + Psychology/Neuroscience student at the University of Auckland, open to SWE and AI/LLM internships."
+    />
+    <meta name="theme-color" content="#0c0c0d" />
+    <meta property="og:title" content="Yehoshua Briones — Portfolio" />
+    <meta property="og:description" content="AI agents, TypeScript and Python. Open to SWE and AI/LLM internships." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script>
+      // Hide intro elements only when JS runs and motion is allowed.
+      // Failsafe: if main.ts hasn't started within 2.5s, show everything.
+      (function () {
+        var d = document.documentElement;
+        d.classList.add('js');
+        if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+          d.classList.add('motion-ready');
+          setTimeout(function () {
+            if (!window.__introStarted) d.classList.remove('motion-ready');
+          }, 2500);
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <!-- Procedural particle field (src/field.ts). No external or stock assets. -->
+    <canvas id="field" aria-hidden="true"></canvas>
+    <div class="grain" aria-hidden="true"></div>
+
+    <header class="site-header">
+      <a class="mark" href="#home" aria-label="Yehoshua Briones — back to top">YB<span class="mark-dot"></span></a>
+      <p class="status-pill"><span class="status-dot" aria-hidden="true"></span>Open to SWE &amp; AI/LLM internships</p>
+      <nav class="site-nav" aria-label="Sections">
+        <a href="#work"><span class="nav-num">01</span>Work</a>
+        <a href="#about"><span class="nav-num">02</span>About</a>
+        <a href="#roles"><span class="nav-num">03</span>Roles</a>
+      </nav>
+      <a class="header-cta" href="https://github.com/yoshibrownies" target="_blank" rel="noopener">GitHub<span aria-hidden="true">↗</span></a>
+    </header>
+
+    <nav class="rail" aria-label="Chapter progress">
+      <button type="button" class="rail-item" data-target="home" aria-current="true"><span class="rail-tick"></span><span class="rail-label">00 Thought</span></button>
+      <button type="button" class="rail-item" data-target="work"><span class="rail-tick"></span><span class="rail-label">01 Structure</span></button>
+      <button type="button" class="rail-item" data-target="about"><span class="rail-tick"></span><span class="rail-label">02 Identity</span></button>
+      <button type="button" class="rail-item" data-target="roles"><span class="rail-tick"></span><span class="rail-label">03 Signal</span></button>
+    </nav>
+
+    <main id="main">
+      <!-- ============ 00 · HOME ============ -->
+      <section id="home" class="hero" data-stage="0" aria-labelledby="hero-name">
+        <div class="hero-top">
+          <p class="eyebrow" data-intro>Portfolio <span class="sep">/</span> 2026</p>
+          <p class="eyebrow hud" data-intro aria-hidden="true">
+            <span>field</span> <span class="hud-state" id="hud-state">thought</span>
+            <span class="sep">·</span> <span id="hud-xy">x 0.00 y 0.00</span>
+          </p>
+        </div>
+
+        <h1 id="hero-name" class="hero-name">
+          <span class="line"><span class="line-inner">Yehoshua</span></span>
+          <span class="line line-indent"><span class="line-inner">Briones<span class="name-dot">.</span></span></span>
+        </h1>
+
+        <div class="hero-bottom">
+          <p class="hero-lede" data-intro>
+            I build <em>AI agents</em> and the tools around them — and next, I'm studying the minds that use them.
+          </p>
+          <dl class="hero-facts" data-intro>
+            <div><dt>Studying</dt><dd>Software Engineering + Psychology/Neuroscience, University of Auckland (incoming)</dd></div>
+            <div><dt>Based</dt><dd>Auckland, New Zealand</dd></div>
+            <div><dt>Builds with</dt><dd>TypeScript · Python · LLM APIs</dd></div>
+          </dl>
+          <div class="hero-cta" data-intro><a class="btn btn-primary" href="#work">See the work<span aria-hidden="true">↓</span></a></div>
+        </div>
+      </section>
+
+      <!-- ============ 01 · PROJECTS ============ -->
+      <section id="work" class="section work" data-stage="1" aria-labelledby="work-title">
+        <header class="section-head">
+          <p class="section-index">01 <span class="sep">/</span> Structure</p>
+          <h2 id="work-title" class="section-title" data-split>Selected <em>work</em></h2>
+          <p class="section-note">Five projects: three shipped, two in progress. Each one is about making a model do a careful job — research, plan, interrogate, measure.</p>
+        </header>
+
+        <ol class="projects">
+          <li class="project" data-reveal>
+            <a class="project-link" href="https://github.com/yoshibrownies/StartupChecker" target="_blank" rel="noopener">
+              <span class="project-num">01</span>
+              <div class="project-main">
+                <p class="project-kicker">Startup Checker AI <span class="badge badge-done">Shipped</span></p>
+                <h3 class="project-title">Three agents argue about your startup idea so you don't have to.</h3>
+                <p class="project-desc">A researcher, a planner and a critic work through a startup idea in sequence. The agents reach external tools through an MCP server, and the critic exists to find the holes the other two missed.</p>
+                <ul class="chips" aria-label="Stack">
+                  <li>Next.js</li><li>TypeScript</li><li>OpenAI</li><li>MCP</li><li>shadcn/ui</li>
+                </ul>
+              </div>
+              <span class="project-cta">Repo<span aria-hidden="true">↗</span></span>
+            </a>
+          </li>
+
+          <li class="project" data-reveal>
+            <a class="project-link" href="https://github.com/yoshibrownies/AI_Detective_Game" target="_blank" rel="noopener">
+              <span class="project-num">02</span>
+              <div class="project-main">
+                <p class="project-kicker">The Shuk Recipe Heist <span class="badge badge-done">Shipped · Levels 1–2</span></p>
+                <h3 class="project-title">A detective game where every suspect is an AI that only knows its own story.</h3>
+                <p class="project-desc">Search the case files with an AI assistant, interrogate four AI suspects, then make an accusation. Retrieval uses an in-memory vector store with per-viewer document filtering, so each suspect can only "remember" what they would plausibly know. Built with a classmate.</p>
+                <ul class="chips" aria-label="Stack">
+                  <li>Next.js App Router</li><li>TypeScript</li><li>LangChain.js</li><li>RAG</li><li>OpenAI</li>
+                </ul>
+              </div>
+              <span class="project-cta">Repo<span aria-hidden="true">↗</span></span>
+            </a>
+          </li>
+
+          <li class="project" data-reveal>
+            <a class="project-link" href="https://scheduling-ai-project.vercel.app" target="_blank" rel="noopener">
+              <span class="project-num">03</span>
+              <div class="project-main">
+                <p class="project-kicker">SchedulingAI <span class="badge badge-done">Shipped</span></p>
+                <h3 class="project-title">A schedule that refuses to double-book you.</h3>
+                <p class="project-desc">Tracks your schedule and adds or removes items so nothing collides.</p>
+                <ul class="chips" aria-label="Stack"><li>TypeScript</li><li>AI agent</li><li>Vercel</li></ul>
+              </div>
+              <span class="project-cta">Live demo<span aria-hidden="true">↗</span></span>
+            </a>
+          </li>
+
+          <li class="project" data-reveal>
+            <a class="project-link" href="https://github.com/yoshibrownies/pare" target="_blank" rel="noopener">
+              <span class="project-num">04</span>
+              <div class="project-main">
+                <p class="project-kicker">Token Optimiser v2 <span class="badge badge-live">In progress · due 14 Dec 2026</span></p>
+                <h3 class="project-title">Give it an LLM conversation; it proves which token-saving strategy wins.</h3>
+                <p class="project-desc">An advisor agent that replays a conversation under different token-saving strategies, measures cost, speed and quality, recommends the best one with the evidence, and hands it back as a drop-in for your code. Benchmarked against the same model given a context-optimisation skill. Solo capstone.</p>
+                <ul class="chips" aria-label="Stack"><li>Python</li><li>LLM evaluation</li><li>Hugging Face Spaces</li></ul>
+              </div>
+              <span class="project-cta">Repo<span aria-hidden="true">↗</span></span>
+            </a>
+          </li>
+
+          <li class="project" data-reveal>
+            <div class="project-link is-static">
+              <span class="project-num">05</span>
+              <div class="project-main">
+                <p class="project-kicker">Prediction-market arbitrage research <span class="badge badge-live">In progress · data gathering</span></p>
+                <h3 class="project-title">Is the same question priced differently on Polymarket, Kalshi and Novig?</h3>
+                <p class="project-desc">Async collectors pull market data from three venues into SQLite to test whether cross-venue arbitrage survives fees, slippage and settlement-rule differences. Research, backtesting and paper trading only.</p>
+                <ul class="chips" aria-label="Stack">
+                  <li>Python 3.11</li><li>httpx</li><li>websockets</li><li>pydantic</li><li>SQLite</li><li>pytest</li>
+                </ul>
+              </div>
+              <span class="project-cta is-muted">Private</span>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <!-- ============ 02 · ABOUT ============ -->
+      <section id="about" class="section about" data-stage="2" aria-labelledby="about-title">
+        <header class="section-head">
+          <p class="section-index">02 <span class="sep">/</span> Identity</p>
+          <h2 id="about-title" class="section-title" data-split>Half <em>code</em>, half <em>cognition</em></h2>
+        </header>
+
+        <div class="about-grid">
+          <div class="about-copy" data-reveal>
+            <p class="about-lead">I'm Yoshi — Yehoshua on paper. I grew up in Auckland, finished Howick College with a 98.3 ATAR, and I'm spending a gap year on the Aardvark program between Israel and the US.</p>
+            <p>For a while I thought the question was "do I like software engineering or not". The answer turned out to be more specific: I love optimisation and design, and I find rote execution tedious. So I build things that take the tedious part off people — agents that research, plan and critique, and tools that measure exactly where the tokens go.</p>
+            <p>The other half of my brain is busy with brains: predictive processing, memory consolidation, how attention actually works. That's why the degree is Software Engineering <em>and</em> Psychology/Neuroscience, together.</p>
+            <p>Off-screen I coach. I co-captained Howick's volleyball team to nationals twice, hold a Volleyball NZ Level 2 coaching qualification, and I'm learning Hebrew with a memory palace.</p>
+          </div>
+
+          <ol class="timeline" data-reveal aria-label="Experience and education">
+            <li>
+              <span class="tl-when">Next</span>
+              <div><p class="tl-what">University of Auckland</p><p class="tl-detail">BE(Hons)/BSc conjoint — Software Engineering + Psychology/Neuroscience. Accepted.</p></div>
+            </li>
+            <li>
+              <span class="tl-when">2026</span>
+              <div><p class="tl-what">Executive Assistant intern · Insignito Solutions, Tel Aviv</p><p class="tl-detail">Market research, supplier communications and legal document work, with AI tools built into the daily workflow.</p></div>
+            </li>
+            <li>
+              <span class="tl-when">2026</span>
+              <div><p class="tl-what">Weight-training instructor &amp; counselor · US summer camp</p><p class="tl-detail">Daily sessions for ages 12–14. Wrote 12 lesson plans and a coaching framework built on psychological safety, movement quality and effort-based praise; 100+ campers through the gym.</p></div>
+            </li>
+            <li>
+              <span class="tl-when">School</span>
+              <div><p class="tl-what">Howick College</p><p class="tl-detail">98.3 ATAR, Excellence Endorsements, Top in Subject awards. Volleyball co-captain, nationals twice.</p></div>
+            </li>
+          </ol>
+        </div>
+
+        <div class="skills" data-reveal>
+          <div class="skills-head">
+            <h3 class="skills-title">Toolkit, with receipts</h3>
+            <p class="skills-note">No skill bars. Each skill links to where it was used.</p>
+          </div>
+          <ul class="skill-list">
+            <li><span class="skill">TypeScript</span><span class="skill-proof">Startup Checker · Detective Game · this site</span></li>
+            <li><span class="skill">Next.js (App Router)</span><span class="skill-proof">Startup Checker · Detective Game</span></li>
+            <li><span class="skill">Python</span><span class="skill-proof">Arbitrage research · Token Optimiser</span></li>
+            <li><span class="skill">Multi-agent design &amp; MCP</span><span class="skill-proof">Startup Checker</span></li>
+            <li><span class="skill">LangChain.js &amp; RAG</span><span class="skill-proof">Detective Game</span></li>
+            <li><span class="skill">LLM APIs &amp; evaluation</span><span class="skill-proof">OpenAI in two shipped apps · Token Optimiser</span></li>
+            <li><span class="skill">Async data pipelines</span><span class="skill-proof">httpx · websockets · pydantic · SQLite</span></li>
+            <li><span class="skill">Testing</span><span class="skill-proof">pytest on the arbitrage collectors</span></li>
+            <li><span class="skill">Flask · HTML/CSS</span><span class="skill-proof">Earlier web projects</span></li>
+            <li><span class="skill">Three.js · GSAP · WebGL shaders</span><span class="skill-proof">The particle field behind this page</span></li>
+            <li><span class="skill">Agentic coding (Claude Code)</span><span class="skill-proof">Daily workflow</span></li>
+            <li><span class="skill">Coaching &amp; leadership</span><span class="skill-proof">12 lesson plans · team co-captain</span></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ============ 03 · ROLES ============ -->
+      <section id="roles" class="section roles" data-stage="3" aria-labelledby="roles-title">
+        <header class="section-head">
+          <p class="section-index">03 <span class="sep">/</span> Signal</p>
+          <h2 id="roles-title" class="section-title" data-split>What I'm <em>looking for</em></h2>
+        </header>
+
+        <div class="role-grid">
+          <article class="role" data-reveal>
+            <p class="role-num">A</p>
+            <h3 class="role-title">Software Engineering Intern</h3>
+            <p class="role-desc">Full-stack TypeScript or Python work on a team that ships.</p>
+            <ul class="role-proof">
+              <li>Two Next.js + TypeScript apps built end to end</li>
+              <li>Async Python collectors with typed models and tests</li>
+              <li>Agentic coding with Claude Code as a daily workflow</li>
+            </ul>
+          </article>
+          <article class="role" data-reveal>
+            <p class="role-num">B</p>
+            <h3 class="role-title">AI / LLM Engineering</h3>
+            <p class="role-desc">Agents, retrieval and evaluation — making models do careful work, and proving they did.</p>
+            <ul class="role-proof">
+              <li>Researcher → planner → critic agent pipeline over MCP</li>
+              <li>RAG with per-character document access in a playable game</li>
+              <li>An evaluator that measures cost, speed and quality of token strategies</li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="cta-block" data-reveal>
+          <p class="cta-note">Based in New Zealand from January 2027.</p>
+          <p class="cta-title">Let's build something<span class="name-dot">.</span></p>
+          <div class="cta-actions">
+            <a class="btn btn-primary btn-lg" href="https://github.com/yoshibrownies" target="_blank" rel="noopener">github.com/yoshibrownies<span aria-hidden="true">↗</span></a>
+            <!-- PLACEHOLDER: replace with a real mailto: link before publishing. Kept visible on purpose. -->
+            <span class="placeholder-chip" title="Placeholder — add an email address in index.html">[ email — add before launch ]</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>© 2026 Yehoshua Briones</p>
+      <p>Built with TypeScript, Three.js, GSAP &amp; Lenis. The particle field is procedural — no stock assets.</p>
+      <a href="#home" class="to-top">Back to top<span aria-hidden="true">↑</span></a>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
