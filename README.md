@@ -6,10 +6,10 @@ A procedural Three.js particle field sits behind the page and morphs once per ch
 
 | Chapter | Field shape | Meaning |
 |---|---|---|
-| 00 Home | folded two-lobed cloud | thought |
-| 01 Projects | tilted wave lattice | structure |
-| 02 About | double helix | identity |
-| 03 Roles | thin ring | signal |
+| 00 Home | soft folded cloud | thought |
+| 01 Projects | git commit graph (main, branches, merges, an open branch) | structure |
+| 02 About | anatomical brain (hemispheres, gyri, cerebellum, brainstem) | mind |
+| 03 Roles | two meshing gears that turn with scroll | engine |
 
 ## Run it
 

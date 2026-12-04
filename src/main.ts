@@ -15,7 +15,7 @@ gsap.registerPlugin(ScrollTrigger);
 const root = document.documentElement;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sections = Array.from(document.querySelectorAll<HTMLElement>('main > section[data-stage]'));
-const stageNames = ['thought', 'structure', 'identity', 'signal'];
+const stageNames = ['thought', 'structure', 'mind', 'engine'];
 
 /* ---------------- Smooth scroll (one engine: Lenis, skipped under reduced motion) ---------------- */
 let lenis: Lenis | null = null;

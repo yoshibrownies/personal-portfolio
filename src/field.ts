@@ -11,7 +11,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { brain, helix, lattice, mulberry32, ring } from './shapes';
+import { anatomicalBrain, commitGraph, gears, mulberry32, thoughtCloud } from './shapes';
 
 /* Ashima Arts 3D simplex noise (MIT), used for the flow-field drift. */
 const noise = /* glsl */ `
@@ -68,8 +68,10 @@ const vertex = /* glsl */ `
   attribute float aSeed;
   attribute float aAccent;
   attribute float aTint;
+  attribute vec3 aGear; // gear centre xy + rotation ratio (Engine stage)
 
   uniform float uProgress;
+  uniform float uGear;
   uniform float uTime;
   uniform float uSize;
   uniform float uPixelRatio;
@@ -94,14 +96,20 @@ const vertex = /* glsl */ `
   }
 
   void main() {
+    // spin each gear about its own axle; ratio sign makes the pair counter-rotate
+    vec3 gearPos = aD;
+    float ga = uGear * aGear.z;
+    vec2 rel = gearPos.xy - aGear.xy;
+    gearPos.xy = aGear.xy + vec2(rel.x * cos(ga) - rel.y * sin(ga), rel.x * sin(ga) + rel.y * cos(ga));
+
     vec3 pos = mix(aA, aB, seg(uProgress, 0.0));
     pos = mix(pos, aC, seg(uProgress, 1.0));
-    pos = mix(pos, aD, seg(uProgress, 2.0));
+    pos = mix(pos, gearPos, seg(uProgress, 2.0));
 
     // Flow field: calm at rest, turbulent mid-morph and while scrolling fast.
     float f = fract(uProgress);
     float morph = sin(3.14159265 * f);
-    float amp = 0.045 + morph * 0.42 + uVelocity * 0.3;
+    float amp = 0.012 + morph * 0.42 + uVelocity * 0.22;
     vec3 q = pos * 0.85 + vec3(0.0, 0.0, uTime * 0.12);
     vec3 flow = vec3(
       snoise(q + vec3(aSeed * 0.2, 0.0, 0.0)),
@@ -122,8 +130,8 @@ const vertex = /* glsl */ `
 
     // Depth of field: points away from the focal plane grow and soften.
     float depth = -mv.z;
-    vBlur = clamp(abs(depth - uFocus) / 3.2, 0.0, 1.0);
-    float size = uSize * (0.45 + aSeed * aSeed * 1.4) * (1.0 + vBlur * 1.8);
+    vBlur = clamp((abs(depth - uFocus) - 0.8) / 6.0, 0.0, 1.0);
+    float size = uSize * (0.55 + aSeed * aSeed * 0.9) * (1.0 + vBlur * 0.6);
     gl_PointSize = size * uPixelRatio / depth;
 
     vAccent = aAccent;
@@ -149,17 +157,17 @@ const fragment = /* glsl */ `
     float d = length(gl_PointCoord - 0.5) * 2.0;
     if (d > 1.0) discard;
     // crisp core + soft halo; blurred points lose the core
-    float core = smoothstep(0.42, 0.0, d);
-    float halo = exp(-d * d * 3.5);
-    float shape = mix(core * 0.85 + halo * 0.35, halo * 0.55, vBlur);
+    float core = 1.0 - smoothstep(0.38, 0.62, d);
+    float halo = exp(-d * d * 6.0);
+    float shape = mix(core * 0.9 + halo * 0.15, halo * 0.6, vBlur);
 
     vec3 base = mix(uBone, uCool, vTint);
     vec3 col = mix(base, uSignal, vAccent);
     col += core * 0.15 * (1.0 - vBlur); // hot centre
 
-    float twinkle = 0.78 + 0.22 * sin(uTime * (1.2 + vSeed * 2.6) + vSeed * 60.0);
+    float twinkle = 0.86 + 0.14 * sin(uTime * (1.2 + vSeed * 2.6) + vSeed * 60.0);
     float alpha = shape * uOpacity * twinkle;
-    alpha *= mix(1.0, 0.4, vDepth) / (1.0 + vBlur * 1.6);
+    alpha *= mix(1.0, 0.5, vDepth) / (1.0 + vBlur * 1.2);
     alpha *= mix(0.6, 1.15, vAccent);
     gl_FragColor = vec4(col, alpha);
   }
@@ -205,6 +213,8 @@ type StagePose = {
   opacity: number;
   cam: [number, number, number];
   tiltX: number;
+  /** 0 = orbits with scroll, 1 = faces the camera with a gentle sway (graph and gears read best head-on). */
+  facing: number;
 };
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -242,12 +252,14 @@ export class Field {
     const count = this.mobile ? 18000 : 42000;
     const rand = mulberry32(20261204);
 
-    const a = brain(count, rand);
+    const a = thoughtCloud(count, rand);
+    const engine = gears(count, rand);
     this.geometry.setAttribute('position', new BufferAttribute(a, 3));
     this.geometry.setAttribute('aA', new BufferAttribute(a, 3));
-    this.geometry.setAttribute('aB', new BufferAttribute(lattice(count, rand), 3));
-    this.geometry.setAttribute('aC', new BufferAttribute(helix(count, rand), 3));
-    this.geometry.setAttribute('aD', new BufferAttribute(ring(count, rand), 3));
+    this.geometry.setAttribute('aB', new BufferAttribute(commitGraph(count, rand), 3));
+    this.geometry.setAttribute('aC', new BufferAttribute(anatomicalBrain(count, rand), 3));
+    this.geometry.setAttribute('aD', new BufferAttribute(engine.positions, 3));
+    this.geometry.setAttribute('aGear', new BufferAttribute(engine.gear, 3));
     const seeds = new Float32Array(count);
     const accents = new Float32Array(count);
     const tints = new Float32Array(count);
@@ -268,8 +280,9 @@ export class Field {
       blending: AdditiveBlending,
       uniforms: {
         uProgress: { value: 0 },
+        uGear: { value: 0 },
         uTime: { value: 0 },
-        uSize: { value: this.mobile ? 26 : 22 },
+        uSize: { value: this.mobile ? 17 : 15 },
         uPixelRatio: { value: 1 },
         uPointer: { value: [0, 0] },
         uPointerStrength: { value: 0 },
@@ -333,17 +346,17 @@ export class Field {
   private poses(): StagePose[] {
     if (this.mobile) {
       return [
-        { x: 0, y: 0.35, scale: 0.78, opacity: 0.66, cam: [0, 0, 7.5], tiltX: 0 },
-        { x: 0, y: -0.2, scale: 0.8, opacity: 0.4, cam: [0, 1.6, 6.6], tiltX: 0.1 },
-        { x: 0, y: 0, scale: 0.66, opacity: 0.42, cam: [1.2, 0.4, 6.8], tiltX: 0 },
-        { x: 0, y: 0.3, scale: 0.85, opacity: 0.32, cam: [0, 0, 6.8], tiltX: 0 },
+        { x: 0, y: 0.35, scale: 0.78, opacity: 0.66, cam: [0, 0, 7.5], tiltX: 0, facing: 0 },
+        { x: 0, y: 0, scale: 0.62, opacity: 0.4, cam: [0, 0.3, 7.6], tiltX: 0.1, facing: 1 },
+        { x: 0, y: 0.1, scale: 0.72, opacity: 0.45, cam: [0, 0.2, 7.2], tiltX: 0, facing: 0 },
+        { x: 0, y: 0.2, scale: 0.72, opacity: 0.4, cam: [0, 0, 7.4], tiltX: 0, facing: 1 },
       ];
     }
     return [
-      { x: 1.25, y: 0.1, scale: 1.05, opacity: 0.95, cam: [0, 0, 7.5], tiltX: 0 },
-      { x: 0, y: -0.25, scale: 1.25, opacity: 0.55, cam: [0, 2.1, 6.4], tiltX: 0.12 },
-      { x: 0.9, y: 0, scale: 1, opacity: 0.42, cam: [1.8, 0.5, 6.6], tiltX: 0 },
-      { x: 1.15, y: 0.05, scale: 0.95, opacity: 0.38, cam: [0, -0.3, 6.6], tiltX: -0.15 },
+      { x: 1.25, y: 0.1, scale: 1.05, opacity: 0.95, cam: [0, 0, 7.5], tiltX: 0, facing: 0 },
+      { x: 0.2, y: -0.1, scale: 1.05, opacity: 0.42, cam: [0, 0.9, 7.2], tiltX: 0.12, facing: 1 },
+      { x: 1.0, y: 0, scale: 1.05, opacity: 0.55, cam: [0.6, 0.3, 7.0], tiltX: 0.05, facing: 0 },
+      { x: 1.2, y: 0.05, scale: 1.0, opacity: 0.5, cam: [0, -0.2, 7.0], tiltX: 0, facing: 1 },
     ];
   }
 
@@ -430,8 +443,12 @@ export class Field {
 
     this.group.position.set(lerp(a.x, b.x, e), lerp(a.y, b.y, e), 0);
     this.group.scale.setScalar(lerp(a.scale, b.scale, e));
-    // scrolling orbits the object: a full turn and a half over the page
-    this.group.rotation.y = this.spin + s.current * Math.PI * 3;
+    // Orbiting stages turn with scroll (1.5 turns over the page). Facing stages snap to the
+    // nearest front-on angle (a whole number of turns away, so it looks identical) plus a sway.
+    const orbit = this.spin + s.current * Math.PI * 3;
+    const front = Math.round(orbit / (Math.PI * 2)) * Math.PI * 2 + Math.sin(time * 0.25) * 0.28 + p.x * 0.25;
+    const facing = lerp(a.facing, b.facing, e);
+    this.group.rotation.y = lerp(orbit, front, facing);
     this.group.rotation.x = lerp(a.tiltX, b.tiltX, e) - p.y * 0.12 + s.velocity * 0.15;
     this.group.rotation.z = p.x * 0.05;
 
@@ -447,6 +464,8 @@ export class Field {
 
     const u = this.material.uniforms;
     u.uProgress.value = this.progress;
+    // gears turn slowly on their own and much faster with scroll
+    u.uGear.value = time * 0.25 + s.current * 14;
     u.uTime.value = time;
     u.uOpacity.value = lerp(a.opacity, b.opacity, e);
     u.uPointer.value = [p.x, p.y];
