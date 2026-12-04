@@ -7,8 +7,8 @@ A procedural Three.js particle field sits behind the page and morphs once per ch
 | Chapter | Field shape | Meaning |
 |---|---|---|
 | 00 Home | soft folded cloud | thought |
-| 01 Projects | git commit graph (main, branches, merges, an open branch) | structure |
-| 02 About | anatomical brain (hemispheres, gyri, cerebellum, brainstem) | mind |
+| 01 Projects | five project slabs that fly in and lock into a stack as each card scrolls past | structure |
+| 02 About | anatomical brain with 3D sulci, baked shading, cerebellum and brainstem | mind |
 | 03 Roles | two meshing gears that turn with scroll | engine |
 
 ## Run it

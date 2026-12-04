@@ -87,6 +87,16 @@ sections.slice(1).forEach((section, i) => {
   });
 });
 
+/* Projects: slabs assemble one per card as the section scrolls past. */
+ScrollTrigger.create({
+  trigger: '#work .projects',
+  start: 'top 75%',
+  end: 'bottom 55%',
+  onUpdate: (self) => field?.setAssemble(self.progress),
+  onLeave: () => field?.setAssemble(1),
+  onLeaveBack: () => field?.setAssemble(0),
+});
+
 /* Active chapter for header nav, rail and HUD. */
 const railItems = Array.from(document.querySelectorAll<HTMLButtonElement>('.rail-item'));
 const navLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('.site-nav a'));

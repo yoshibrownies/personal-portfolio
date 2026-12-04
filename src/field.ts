@@ -11,7 +11,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { anatomicalBrain, commitGraph, gears, mulberry32, thoughtCloud } from './shapes';
+import { anatomicalBrain, gears, moduleStack, mulberry32, thoughtCloud } from './shapes';
 
 /* Ashima Arts 3D simplex noise (MIT), used for the flow-field drift. */
 const noise = /* glsl */ `
@@ -69,9 +69,13 @@ const vertex = /* glsl */ `
   attribute float aAccent;
   attribute float aTint;
   attribute vec3 aGear; // gear centre xy + rotation ratio (Engine stage)
+  attribute float aShade; // baked light + groove shading (Mind stage)
+  attribute float aSlab; // which project slab a point belongs to (Structure stage)
 
   uniform float uProgress;
   uniform float uGear;
+  uniform float uAssemble; // 0..1 through the Projects section
+  uniform vec3 uSlabFrom[5]; // where each slab starts its flight
   uniform float uTime;
   uniform float uSize;
   uniform float uPixelRatio;
@@ -86,6 +90,8 @@ const vertex = /* glsl */ `
   varying float vBlur;
   varying float vDepth;
   varying float vSeed;
+  varying float vShade;
+  varying float vGlow;
 
   ${noise}
 
@@ -102,7 +108,18 @@ const vertex = /* glsl */ `
     vec2 rel = gearPos.xy - aGear.xy;
     gearPos.xy = aGear.xy + vec2(rel.x * cos(ga) - rel.y * sin(ga), rel.x * sin(ga) + rel.y * cos(ga));
 
-    vec3 pos = mix(aA, aB, seg(uProgress, 0.0));
+    // module stack: slab k flies in from uSlabFrom[k] and locks while its card scrolls past
+    float k = aSlab;
+    float st = k * 0.16;
+    float lock = smoothstep(st, st + 0.3, uAssemble);
+    float fly = 1.0 - lock;
+    vec3 stackPos = aB + uSlabFrom[int(k + 0.5)] * fly * fly;
+    float spinA = fly * 1.4 * (mod(k, 2.0) * 2.0 - 1.0);
+    stackPos.xz = vec2(stackPos.x * cos(spinA) - stackPos.z * sin(spinA), stackPos.x * sin(spinA) + stackPos.z * cos(spinA));
+    float structure = seg(uProgress, 0.0) * (1.0 - seg(uProgress, 1.0));
+    vGlow = structure * clamp(lock * fly * 5.0, 0.0, 1.0);
+
+    vec3 pos = mix(aA, stackPos, seg(uProgress, 0.0));
     pos = mix(pos, aC, seg(uProgress, 1.0));
     pos = mix(pos, gearPos, seg(uProgress, 2.0));
 
@@ -134,10 +151,13 @@ const vertex = /* glsl */ `
     float size = uSize * (0.55 + aSeed * aSeed * 0.9) * (1.0 + vBlur * 0.6);
     gl_PointSize = size * uPixelRatio / depth;
 
-    vAccent = aAccent;
+    vAccent = max(aAccent, vGlow);
     vTint = aTint;
     vDepth = clamp((depth - 3.0) / 8.0, 0.0, 1.0);
     vSeed = aSeed;
+    // brain shading applies only while the Mind stage is showing
+    float mind = seg(uProgress, 1.0) * (1.0 - seg(uProgress, 2.0));
+    vShade = mix(1.0, aShade, mind);
   }
 `;
 
@@ -152,6 +172,7 @@ const fragment = /* glsl */ `
   varying float vBlur;
   varying float vDepth;
   varying float vSeed;
+  varying float vShade;
 
   void main() {
     float d = length(gl_PointCoord - 0.5) * 2.0;
@@ -166,7 +187,8 @@ const fragment = /* glsl */ `
     col += core * 0.15 * (1.0 - vBlur); // hot centre
 
     float twinkle = 0.86 + 0.14 * sin(uTime * (1.2 + vSeed * 2.6) + vSeed * 60.0);
-    float alpha = shape * uOpacity * twinkle;
+    col *= 0.62 + 0.38 * vShade;
+    float alpha = shape * uOpacity * twinkle * (0.4 + 0.6 * vShade);
     alpha *= mix(1.0, 0.5, vDepth) / (1.0 + vBlur * 1.2);
     alpha *= mix(0.6, 1.15, vAccent);
     gl_FragColor = vec4(col, alpha);
@@ -215,6 +237,8 @@ type StagePose = {
   tiltX: number;
   /** 0 = orbits with scroll, 1 = faces the camera with a gentle sway (graph and gears read best head-on). */
   facing: number;
+  /** extra yaw for facing stages (radians) */
+  yaw: number;
 };
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -238,6 +262,7 @@ export class Field {
   private progress = 0;
   private scroll = { target: 0, current: 0, velocity: 0, vTarget: 0 };
   private spin = 0;
+  private assemble = { target: 0, current: 0 };
   private pointer = { x: 0, y: 0, tx: 0, ty: 0, strength: 0, tStrength: 0 };
   private mobile = false;
 
@@ -256,8 +281,12 @@ export class Field {
     const engine = gears(count, rand);
     this.geometry.setAttribute('position', new BufferAttribute(a, 3));
     this.geometry.setAttribute('aA', new BufferAttribute(a, 3));
-    this.geometry.setAttribute('aB', new BufferAttribute(commitGraph(count, rand), 3));
-    this.geometry.setAttribute('aC', new BufferAttribute(anatomicalBrain(count, rand), 3));
+    const stack = moduleStack(count, rand);
+    this.geometry.setAttribute('aB', new BufferAttribute(stack.positions, 3));
+    this.geometry.setAttribute('aSlab', new BufferAttribute(stack.slab, 1));
+    const mind = anatomicalBrain(count, rand);
+    this.geometry.setAttribute('aC', new BufferAttribute(mind.positions, 3));
+    this.geometry.setAttribute('aShade', new BufferAttribute(mind.shade, 1));
     this.geometry.setAttribute('aD', new BufferAttribute(engine.positions, 3));
     this.geometry.setAttribute('aGear', new BufferAttribute(engine.gear, 3));
     const seeds = new Float32Array(count);
@@ -281,8 +310,18 @@ export class Field {
       uniforms: {
         uProgress: { value: 0 },
         uGear: { value: 0 },
+        uAssemble: { value: 0 },
+        uSlabFrom: {
+          value: [
+            new Vector3(-4.5, -1.5, 0.5),
+            new Vector3(4.5, 0.4, -1.0),
+            new Vector3(-1.0, 3.6, 1.5),
+            new Vector3(3.5, 2.8, 2.0),
+            new Vector3(-3.5, 3.2, -2.0),
+          ],
+        },
         uTime: { value: 0 },
-        uSize: { value: this.mobile ? 17 : 15 },
+        uSize: { value: this.mobile ? 18 : 17 },
         uPixelRatio: { value: 1 },
         uPointer: { value: [0, 0] },
         uPointerStrength: { value: 0 },
@@ -346,17 +385,17 @@ export class Field {
   private poses(): StagePose[] {
     if (this.mobile) {
       return [
-        { x: 0, y: 0.35, scale: 0.78, opacity: 0.66, cam: [0, 0, 7.5], tiltX: 0, facing: 0 },
-        { x: 0, y: 0, scale: 0.62, opacity: 0.4, cam: [0, 0.3, 7.6], tiltX: 0.1, facing: 1 },
-        { x: 0, y: 0.1, scale: 0.72, opacity: 0.45, cam: [0, 0.2, 7.2], tiltX: 0, facing: 0 },
-        { x: 0, y: 0.2, scale: 0.72, opacity: 0.4, cam: [0, 0, 7.4], tiltX: 0, facing: 1 },
+        { x: 0, y: 0.35, scale: 0.78, opacity: 0.66, cam: [0, 0, 7.5], tiltX: 0, facing: 0, yaw: 0 },
+        { x: 0, y: 0, scale: 0.6, opacity: 0.42, cam: [0, 0.3, 7.6], tiltX: 0.5, facing: 1, yaw: 0.6 },
+        { x: 0, y: 0.1, scale: 0.78, opacity: 0.85, cam: [0, 0.2, 7.2], tiltX: 0.1, facing: 1, yaw: 0.45 },
+        { x: 0, y: 0.2, scale: 0.72, opacity: 0.4, cam: [0, 0, 7.4], tiltX: 0, facing: 1, yaw: 0 },
       ];
     }
     return [
-      { x: 1.25, y: 0.1, scale: 1.05, opacity: 0.95, cam: [0, 0, 7.5], tiltX: 0, facing: 0 },
-      { x: 0.2, y: -0.1, scale: 1.05, opacity: 0.42, cam: [0, 0.9, 7.2], tiltX: 0.12, facing: 1 },
-      { x: 1.0, y: 0, scale: 1.05, opacity: 0.55, cam: [0.6, 0.3, 7.0], tiltX: 0.05, facing: 0 },
-      { x: 1.2, y: 0.05, scale: 1.0, opacity: 0.5, cam: [0, -0.2, 7.0], tiltX: 0, facing: 1 },
+      { x: 1.25, y: 0.1, scale: 1.05, opacity: 0.95, cam: [0, 0, 7.5], tiltX: 0, facing: 0, yaw: 0 },
+      { x: 1.0, y: -0.05, scale: 0.95, opacity: 0.62, cam: [0, 0.4, 7.2], tiltX: 0.55, facing: 1, yaw: 0.6 },
+      { x: 1.05, y: 0, scale: 1.12, opacity: 1.1, cam: [0.4, 0.3, 7.0], tiltX: 0.1, facing: 1, yaw: 0.45 },
+      { x: 1.2, y: 0.05, scale: 1.0, opacity: 0.5, cam: [0, -0.2, 7.0], tiltX: 0, facing: 1, yaw: 0 },
     ];
   }
 
@@ -374,9 +413,19 @@ export class Field {
     this.scroll.vTarget = Math.min(Math.abs(velocity) / 40, 1);
   }
 
+  /** 0..1 progress through the Projects section: drives the slab assembly. */
+  setAssemble(p: number) {
+    this.assemble.target = Math.max(0, Math.min(p, 1));
+    if (this.reducedMotion) {
+      this.assemble.current = 1;
+      this.renderOnce();
+    }
+  }
+
   /** Jump straight to a chapter state and draw one frame (used for debugging and static renders). */
-  snapTo(p: number) {
+  snapTo(p: number, assemble?: number) {
     this.targetProgress = this.progress = p;
+    if (assemble !== undefined) this.assemble.target = this.assemble.current = assemble;
     this.applyPose(this.elapsed);
     this.renderer.render(this.scene, this.camera);
   }
@@ -416,6 +465,7 @@ export class Field {
     this.progress += (this.targetProgress - this.progress) * k;
     const s = this.scroll;
     s.current += (s.target - s.current) * (1 - Math.pow(0.004, dt));
+    this.assemble.current += (this.assemble.target - this.assemble.current) * (1 - Math.pow(0.003, dt));
     s.velocity += (s.vTarget - s.velocity) * (1 - Math.pow(0.02, dt));
     s.vTarget *= Math.pow(0.05, dt); // decays when Lenis stops reporting
     const p = this.pointer;
@@ -446,7 +496,8 @@ export class Field {
     // Orbiting stages turn with scroll (1.5 turns over the page). Facing stages snap to the
     // nearest front-on angle (a whole number of turns away, so it looks identical) plus a sway.
     const orbit = this.spin + s.current * Math.PI * 3;
-    const front = Math.round(orbit / (Math.PI * 2)) * Math.PI * 2 + Math.sin(time * 0.25) * 0.28 + p.x * 0.25;
+    const front =
+      Math.round(orbit / (Math.PI * 2)) * Math.PI * 2 + lerp(a.yaw, b.yaw, e) + Math.sin(time * 0.25) * 0.28 + p.x * 0.25;
     const facing = lerp(a.facing, b.facing, e);
     this.group.rotation.y = lerp(orbit, front, facing);
     this.group.rotation.x = lerp(a.tiltX, b.tiltX, e) - p.y * 0.12 + s.velocity * 0.15;
@@ -466,6 +517,7 @@ export class Field {
     u.uProgress.value = this.progress;
     // gears turn slowly on their own and much faster with scroll
     u.uGear.value = time * 0.25 + s.current * 14;
+    u.uAssemble.value = this.reducedMotion ? 1 : this.assemble.current;
     u.uTime.value = time;
     u.uOpacity.value = lerp(a.opacity, b.opacity, e);
     u.uPointer.value = [p.x, p.y];

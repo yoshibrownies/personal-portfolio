@@ -3,7 +3,7 @@
  * Every shape returns `count * 3` floats so the shader can morph between them 1:1.
  *
  *   0 Thought   — a folded, soft cloud (an idea before it has a shape)
- *   1 Structure — a git commit graph: main, feature branches, merges, one open branch
+ *   1 Structure — five project slabs that fly in and lock into a stack
  *   2 Mind      — an anatomical brain: two hemispheres with gyri, cerebellum, brainstem
  *   3 Engine    — two meshing gears (they turn in the shader as you scroll)
  */
@@ -48,152 +48,258 @@ export function thoughtCloud(count: number, rand: Rand): Float32Array {
 
 /* ---------------------------------------------------------------- 1 Structure */
 
-type Branch = { from: number; to: number; lane: [number, number]; open?: boolean };
+export type StackCloud = { positions: Float32Array; slab: Float32Array };
 
-/** Smooth lane change used where a branch leaves or rejoins main. */
-const ease = (t: number) => t * t * (3 - 2 * t);
+export const SLABS = 5;
 
-export function commitGraph(count: number, rand: Rand): Float32Array {
-  const out = new Float32Array(count * 3);
-  const x0 = -2.5;
-  const x1 = 2.5;
-  const mainY = -0.75;
-  const step = 0.42; // spacing between commits
-  const branches: Branch[] = [
-    { from: -2.1, to: -0.4, lane: [0.25, 0.35] },
-    { from: -1.25, to: 1.3, lane: [1.05, -0.3] },
-    { from: 0.45, to: 2.3, lane: [0.35, -0.55] },
-    { from: 1.6, to: 2.5, lane: [-1.6, 0.25], open: true }, // an open pull request
-  ];
-  const changeLen = 0.45;
+/**
+ * Five stacked slabs, one per project (bottom = first card). Each top face carries its own
+ * pattern so the layers read as different modules. `slab` holds the index; the shader flies
+ * each slab in from its own direction and locks it into place as the Projects section scrolls.
+ */
+export function moduleStack(count: number, rand: Rand): StackCloud {
+  const positions = new Float32Array(count * 3);
+  const slab = new Float32Array(count);
+  const W = 2.5;
+  const D = 1.55;
+  const Hs = 0.16;
+  const gap = 0.3;
+  const y0 = -0.62;
 
-  /** Position along a branch at x: leaves main, runs in its lane, rejoins (unless open). */
-  const branchAt = (b: Branch, x: number): [number, number, number] => {
-    let t = 1;
-    if (x < b.from + changeLen) t = ease(Math.max(0, (x - b.from) / changeLen));
-    if (!b.open && x > b.to - changeLen) t = Math.min(t, ease(Math.max(0, (b.to - x) / changeLen)));
-    return [x, mainY + (b.lane[0] - mainY) * t, b.lane[1] * t];
+  // circuit traces for slab 4: fixed manhattan segments in top-face uv space
+  const traces: [number, number, number, number][] = [];
+  for (let t = 0; t < 14; t++) {
+    const u = 0.08 + rand() * 0.84;
+    const v = 0.08 + rand() * 0.84;
+    const horiz = rand() < 0.5;
+    const len = 0.15 + rand() * 0.4;
+    traces.push(horiz ? [u, v, Math.min(0.94, u + len), v] : [u, v, u, Math.min(0.94, v + len)]);
+  }
+
+  /** Is (u, v) on slab k's pattern? */
+  const onPattern = (k: number, u: number, v: number): boolean => {
+    switch (k) {
+      case 0: // grid
+        return Math.abs(((u * 8) % 1) - 0.5) > 0.44 || Math.abs(((v * 5) % 1) - 0.5) > 0.44;
+      case 1: // concentric rings
+        return Math.abs(((Math.hypot((u - 0.5) * 1.6, v - 0.5) * 9) % 1) - 0.5) > 0.38;
+      case 2: // dot matrix
+        return Math.hypot(((u * 12) % 1) - 0.5, ((v * 7) % 1) - 0.5) < 0.16;
+      case 3: // diagonal hatching
+        return Math.abs((((u * 1.6 + v) * 7) % 1) - 0.5) > 0.42;
+      default: // circuit traces with pads
+        for (const [u1, v1, u2, v2] of traces) {
+          const du = u2 - u1;
+          const dv = v2 - v1;
+          const t = Math.max(0, Math.min(1, ((u - u1) * du + (v - v1) * dv) / (du * du + dv * dv || 1)));
+          const dd = Math.hypot(u - (u1 + du * t), v - (v1 + dv * t));
+          if (dd < 0.008 || Math.hypot(u - u2, v - v2) < 0.025) return true;
+        }
+        return false;
+    }
   };
 
-  // commit nodes: on main every `step`, on branches inside their lane
-  const nodes: [number, number, number, number][] = []; // x, y, z, radius
-  for (let x = x0; x <= x1 + 1e-6; x += step) nodes.push([x, mainY, 0, 0.085]);
-  for (const b of branches) {
-    const end = b.open ? b.to : b.to - changeLen;
-    for (let x = b.from + changeLen + 0.1; x <= end + 1e-6; x += step) {
-      const [px, py, pz] = branchAt(b, x);
-      nodes.push([px, py, pz, 0.075]);
-    }
-  }
-
-  for (let i = 0; i < count; i++) {
-    let px: number;
-    let py: number;
-    let pz: number;
+  let i = 0;
+  while (i < count) {
+    const k = Math.floor(rand() * SLABS);
+    const patternShare = k === SLABS - 1 ? 0.62 : 0.3;
+    const yc = y0 + k * gap;
     const r = rand();
-    if (r < 0.5) {
-      // node: a small hollow sphere with a bright core
-      const n = nodes[Math.floor(rand() * nodes.length)];
-      const [dx, dy, dz] = randomDir(rand);
-      const rad = n[3] * (rand() < 0.8 ? 1 : rand() * 0.5);
-      px = n[0] + dx * rad;
-      py = n[1] + dy * rad;
-      pz = n[2] + dz * rad;
-    } else if (r < 0.68) {
-      // main line
-      px = x0 + rand() * (x1 - x0);
-      py = mainY;
-      pz = 0;
+    let x: number;
+    let y: number;
+    let z: number;
+    if (r < 0.92 - patternShare) {
+      // the 12 box edges
+      const e = Math.floor(rand() * 12);
+      const t = rand();
+      const sx = e & 1 ? 1 : -1;
+      const sz = e & 2 ? 1 : -1;
+      if (e < 4) {
+        x = (t - 0.5) * W;
+        y = yc + (e & 1 ? Hs : -Hs) / 2;
+        z = sz * D * 0.5;
+      } else if (e < 8) {
+        x = sx * W * 0.5;
+        y = yc + (e & 2 ? Hs : -Hs) / 2;
+        z = (t - 0.5) * D;
+      } else {
+        x = sx * W * 0.5;
+        y = yc + (t - 0.5) * Hs;
+        z = sz * D * 0.5;
+      }
+    } else if (r < 0.92) {
+      // top-face pattern: retry within this slab so sparse patterns keep their share of points
+      let u = rand();
+      let v = rand();
+      for (let tries = 0; tries < 400 && !onPattern(k, u, v); tries++) {
+        u = rand();
+        v = rand();
+      }
+      x = (u - 0.5) * W * 0.94;
+      y = yc + Hs / 2;
+      z = (v - 0.5) * D * 0.94;
     } else {
-      // branch edges, including the curves that leave and rejoin main
-      const b = branches[Math.floor(rand() * branches.length)];
-      const x = b.from + rand() * (b.to - b.from);
-      [px, py, pz] = branchAt(b, x);
+      // sparse side faces
+      const u = rand();
+      const front = rand() < 0.5;
+      x = front ? (u - 0.5) * W : (rand() < 0.5 ? -1 : 1) * W * 0.5;
+      z = front ? (rand() < 0.5 ? -1 : 1) * D * 0.5 : (u - 0.5) * D;
+      y = yc + (rand() - 0.5) * Hs;
     }
-    const j = 0.012;
-    out[i * 3] = px + (rand() - 0.5) * j;
-    out[i * 3 + 1] = py + 0.55 + (rand() - 0.5) * j; // lift so the graph sits centred
-    out[i * 3 + 2] = pz + (rand() - 0.5) * j;
+    const j = 0.006;
+    positions[i * 3] = x + (rand() - 0.5) * j;
+    positions[i * 3 + 1] = y + (rand() - 0.5) * j;
+    positions[i * 3 + 2] = z + (rand() - 0.5) * j;
+    slab[i] = k;
+    i++;
   }
-  return out;
+  return { positions, slab };
 }
 
 /* ---------------------------------------------------------------- 2 Mind */
 
-/**
- * Fold pattern for the cortex. Contour bands of a smooth, warped 3D field give
- * meandering ridge lines that read as gyri; returns ~1 on a ridge, ~0 in a sulcus.
- */
-function gyri(x: number, y: number, z: number): number {
-  const f =
-    Math.sin(4.6 * x + 1.9 * Math.sin(3.1 * y + 0.7)) +
-    Math.sin(4.9 * y + 1.7 * Math.sin(3.3 * z + 1.3)) +
-    Math.sin(5.2 * z + 1.8 * Math.sin(2.9 * x + 2.1));
-  const band = Math.abs((((f * 1.35) % 1) + 1) % 1 - 0.5); // 0 at the centre of a contour band
-  return Math.max(0, 1 - band / 0.17);
+/** Classic 3D gradient noise (Perlin), seeded from `rand`. Returns roughly -1..1. */
+function makeNoise(rand: Rand) {
+  const p = new Uint8Array(512);
+  const base = Array.from({ length: 256 }, (_, i) => i);
+  for (let i = 255; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [base[i], base[j]] = [base[j], base[i]];
+  }
+  for (let i = 0; i < 512; i++) p[i] = base[i & 255];
+  const fade = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+  const grad = (h: number, x: number, y: number, z: number) => {
+    const g = h & 15;
+    const u = g < 8 ? x : y;
+    const v = g < 4 ? y : g === 12 || g === 14 ? x : z;
+    return ((g & 1) === 0 ? u : -u) + ((g & 2) === 0 ? v : -v);
+  };
+  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+  return (x: number, y: number, z: number) => {
+    const X = Math.floor(x) & 255;
+    const Y = Math.floor(y) & 255;
+    const Z = Math.floor(z) & 255;
+    x -= Math.floor(x);
+    y -= Math.floor(y);
+    z -= Math.floor(z);
+    const u = fade(x);
+    const v = fade(y);
+    const w = fade(z);
+    const A = p[X] + Y;
+    const AA = p[A] + Z;
+    const AB = p[A + 1] + Z;
+    const B = p[X + 1] + Y;
+    const BA = p[B] + Z;
+    const BB = p[B + 1] + Z;
+    return lerp(
+      lerp(lerp(grad(p[AA], x, y, z), grad(p[BA], x - 1, y, z), u), lerp(grad(p[AB], x, y - 1, z), grad(p[BB], x - 1, y - 1, z), u), v),
+      lerp(
+        lerp(grad(p[AA + 1], x, y, z - 1), grad(p[BA + 1], x - 1, y, z - 1), u),
+        lerp(grad(p[AB + 1], x, y - 1, z - 1), grad(p[BB + 1], x - 1, y - 1, z - 1), u),
+        v,
+      ),
+      w,
+    );
+  };
 }
 
-export function anatomicalBrain(count: number, rand: Rand): Float32Array {
-  const out = new Float32Array(count * 3);
+export type BrainCloud = { positions: Float32Array; shade: Float32Array };
+
+/**
+ * An anatomical brain. Sulci are real grooves: the zero-crossings of 3D noise (thin, meandering
+ * lines) are pushed into the surface, plus the lateral and central sulci as named landmarks.
+ * `shade` (0..1) darkens grooves and the side facing away from a fixed light, for a sculpted look.
+ */
+export function anatomicalBrain(count: number, rand: Rand): BrainCloud {
+  const positions = new Float32Array(count * 3);
+  const shade = new Float32Array(count);
+  const noise = makeNoise(rand);
+  const light = [0.45, 0.75, 0.48];
+  const ll = Math.hypot(light[0], light[1], light[2]);
+  const L = light.map((v) => v / ll);
+
   let i = 0;
   while (i < count) {
     const r = rand();
     let px: number;
     let py: number;
     let pz: number;
+    let sh: number;
 
-    if (r < 0.82) {
-      // cerebrum: two half-ellipsoids with a flat base, taller at the back of the frontal lobe
+    if (r < 0.86) {
+      // cerebrum: one hemisphere per side, outer surface only, flat base, fuller at the top-back
       const side = rand() < 0.5 ? -1 : 1;
       const [dx, dy, dz0] = randomDir(rand);
-      const dz = Math.abs(dz0) * side; // each hemisphere's outer surface faces away from the midline
+      const dz = Math.abs(dz0) * side;
       const ex = 1.55;
-      const ey = dy < 0 ? 0.62 : 1.0 + 0.08 * Math.cos(dx * 2.2);
-      const ez = 0.64;
+      const ey = dy < 0 ? 0.6 : 1.0 + 0.1 * Math.cos(dx * 2.0 - 0.4);
+      const ez = 0.66;
       let x = dx * ex;
       let y = dy * ey;
       let z = dz * ez;
-      // temporal lobe: bulge down and out at the lower front-middle
-      const temporal = Math.exp(-((dx - 0.15) ** 2) * 7 - (dy + 0.5) ** 2 * 9);
-      y -= temporal * 0.22;
+      // temporal lobe bulges down and out at the lower front
+      const temporal = Math.exp(-((dx - 0.2) ** 2) * 6 - (dy + 0.5) ** 2 * 9);
+      y -= temporal * 0.2;
       z += side * temporal * 0.1;
-      // keep most points on the ridges; a thin even layer keeps the volume readable
-      const g = gyri(x, y, z);
-      if (rand() > 0.08 + 0.92 * g) continue;
-      const lift = 1 + 0.035 * g; // ridges stand slightly proud of the sulci
-      x *= lift;
-      y *= lift;
-      z = z * lift + side * 0.045; // longitudinal fissure
+
+      // sulci: thin meandering grooves from two noise octaves (zero-crossings)
+      const n1 = noise(x * 1.9 + 11, y * 1.9, z * 1.9 + side * 3.1);
+      const n2 = noise(x * 3.8 + 5, y * 3.8 + 7, z * 3.8);
+      const groove1 = Math.pow(Math.max(0, 1 - Math.abs(n1) * 4.2), 1.5);
+      const groove2 = Math.pow(Math.max(0, 1 - Math.abs(n2) * 6), 1.5) * 0.45;
+      // landmarks: lateral sulcus (separates the temporal lobe) and central sulcus (top, front-to-back middle)
+      const lateral = dz0 !== 0 && dx > -0.35 && dx < 0.95 ? Math.exp(-(((dy + 0.12 - 0.3 * dx) / 0.05) ** 2)) : 0;
+      const central = dy > -0.1 ? Math.exp(-(((dx - 0.1 + 0.25 * dy) / 0.045) ** 2)) : 0;
+      const groove = Math.min(1, groove1 + groove2 + lateral * 1.2 + central * 0.9);
+      // fewer points sit deep in a groove, so the gyri read as raised lobes
+      if (rand() < groove * 0.85) continue;
+
+      // push inward along the surface normal (approximated by the scaled direction)
+      const nx = dx / ex;
+      const ny = dy / ey;
+      const nz = dz / ez;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      const depth = 0.16 * groove - 0.025 * (1 - groove);
+      x -= (nx / nl) * depth;
+      y -= (ny / nl) * depth;
+      z -= (nz / nl) * depth;
+
+      const lambert = Math.max(0, (nx * L[0] + ny * L[1] + nz * L[2]) / nl);
+      sh = (0.5 + 0.5 * lambert) * (1 - 0.85 * groove);
       px = x + 0.1;
       py = y + 0.22;
-      pz = z;
-    } else if (r < 0.95) {
-      // cerebellum: two small lobes tucked under the back, with fine horizontal folia
-      const side = rand() < 0.5 ? -1 : 1;
+      pz = z + side * 0.04; // longitudinal fissure between the hemispheres
+    } else if (r < 0.97) {
+      // cerebellum: a rounded, tightly striped mass tucked under the back of the cerebrum
       const [dx, dy, dz] = randomDir(rand);
+      if (dy > 0.45) continue; // hidden under the occipital lobe
+      const folia = Math.abs(Math.sin(dy * 26 + 0.8 * Math.sin(dz * 3.5)));
+      if (folia < 0.55) continue; // points only on the folia ridges, so it reads as stripes
       const x = dx * 0.5;
-      const y = dy * 0.34;
-      const z = dz * 0.42 + side * 0.3;
-      const folia = Math.abs(Math.sin((y + 0.02 * Math.sin(z * 9)) * 42));
-      if (rand() > 0.12 + 0.88 * (1 - folia)) continue;
-      px = x - 0.98;
-      py = y - 0.48;
+      const y = dy * 0.4;
+      const z = dz * 0.8;
+      const lambert = Math.max(0, dx * L[0] + dy * L[1] + dz * L[2]);
+      sh = 0.45 + 0.45 * lambert;
+      px = x - 0.92;
+      py = y - 0.38;
       pz = z;
     } else {
-      // brainstem: a short tapered column angling down and back
+      // brainstem: short and slender, mostly in shadow
       const t = rand();
       const a = rand() * Math.PI * 2;
-      const rad = 0.15 - t * 0.04;
-      px = -0.3 - t * 0.18 + Math.cos(a) * rad;
-      py = -0.38 - t * 0.68;
+      const rad = 0.12 - t * 0.03;
+      px = -0.28 - t * 0.14 + Math.cos(a) * rad;
+      py = -0.36 - t * 0.55;
       pz = Math.sin(a) * rad;
+      sh = 0.3 + 0.25 * Math.max(0, Math.cos(a - 0.8));
     }
-    out[i * 3] = px;
-    out[i * 3 + 1] = py;
-    out[i * 3 + 2] = pz;
+    positions[i * 3] = px;
+    positions[i * 3 + 1] = py;
+    positions[i * 3 + 2] = pz;
+    shade[i] = sh;
     i++;
   }
-  return out;
+  return { positions, shade };
 }
 
 /* ---------------------------------------------------------------- 3 Engine */
