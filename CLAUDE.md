@@ -10,4 +10,3 @@ Yehoshua (Yoshi) Briones's single-page portfolio. Vite + TypeScript, Three.js, G
   `@media (hover: hover) and (pointer: fine)`.
 - Checks before "done": `npm run build` (runs `tsc --noEmit`), no console errors, no horizontal
   overflow at 320px, reduced-motion path still shows all content.
-- Open placeholder: email in the Roles CTA.

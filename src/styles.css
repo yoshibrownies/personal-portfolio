@@ -915,16 +915,23 @@ main,
   max-width: 100%;
   overflow-wrap: anywhere;
 }
-.placeholder-chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 48px;
-  padding: 0 1.1rem;
-  border: 1px dashed var(--signal);
-  border-radius: var(--radius-pill);
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  color: var(--signal);
+@media (max-width: 520px) {
+  .cta-actions .btn-lg {
+    width: 100%;
+    min-height: 54px;
+    padding: 0 1rem;
+    font-size: 0.9rem;
+  }
+}
+.btn-ghost {
+  border: 1px solid var(--line-strong);
+  color: var(--bone);
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn-ghost:hover {
+    border-color: var(--bone);
+    background: rgba(236, 230, 218, 0.06);
+  }
 }
 
 /* ---------- Footer ---------- */

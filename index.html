@@ -92,8 +92,23 @@
 
         <ol class="projects">
           <li class="project" data-reveal>
-            <a class="project-link" href="https://github.com/yoshibrownies/StartupChecker" target="_blank" rel="noopener">
+            <div class="project-link is-static">
               <span class="project-num">01</span>
+              <div class="project-main">
+                <p class="project-kicker">Headroom <span class="badge badge-live">In progress · due 14 Dec 2026</span></p>
+                <h3 class="project-title">A Claude Code mod that coaches your prompts and stretches your usage limit.</h3>
+                <p class="project-desc">Scores complex prompts at Enter against a 7-point rubric, nudges the right skill at the right moment from real usage, and routes handed-off work to the model tier that fits the task. It runs locally from Claude Code's own session logs: no account, no telemetry. Co-founded with a teammate; I own the Token Optimizer, the model router, benchmarks, the dashboard, CI and the Windows build.</p>
+                <ul class="chips" aria-label="Stack">
+                  <li>Python</li><li>Claude Code mod</li><li>SQLite</li><li>Flask</li><li>uv</li><li>macOS + Windows CI</li>
+                </ul>
+              </div>
+              <span class="project-cta is-muted">Private repo</span>
+            </div>
+          </li>
+
+          <li class="project" data-reveal>
+            <a class="project-link" href="https://github.com/yoshibrownies/StartupChecker" target="_blank" rel="noopener">
+              <span class="project-num">02</span>
               <div class="project-main">
                 <p class="project-kicker">Startup Checker AI <span class="badge badge-done">Shipped</span></p>
                 <h3 class="project-title">Three agents argue about your startup idea so you don't have to.</h3>
@@ -108,7 +123,7 @@
 
           <li class="project" data-reveal>
             <a class="project-link" href="https://github.com/yoshibrownies/AI_Detective_Game" target="_blank" rel="noopener">
-              <span class="project-num">02</span>
+              <span class="project-num">03</span>
               <div class="project-main">
                 <p class="project-kicker">The Shuk Recipe Heist <span class="badge badge-done">Shipped · Levels 1–2</span></p>
                 <h3 class="project-title">A detective game where every suspect is an AI that only knows its own story.</h3>
@@ -123,7 +138,7 @@
 
           <li class="project" data-reveal>
             <a class="project-link" href="https://scheduling-ai-project.vercel.app" target="_blank" rel="noopener">
-              <span class="project-num">03</span>
+              <span class="project-num">04</span>
               <div class="project-main">
                 <p class="project-kicker">SchedulingAI <span class="badge badge-done">Shipped</span></p>
                 <h3 class="project-title">A schedule that refuses to double-book you.</h3>
@@ -134,14 +149,7 @@
             </a>
           </li>
 
-          <li class="project" data-reveal>
-            <a class="project-link" href="https://github.com/yoshibrownies/pare" target="_blank" rel="noopener">
-              <span class="project-num">04</span>
-              <div class="project-main">
-                <p class="project-kicker">Token Optimiser v2 <span class="badge badge-live">In progress · due 14 Dec 2026</span></p>
-                <h3 class="project-title">Give it an LLM conversation; it proves which token-saving strategy wins.</h3>
-                <p class="project-desc">An advisor agent that replays a conversation under different token-saving strategies, measures cost, speed and quality, recommends the best one with the evidence, and hands it back as a drop-in for your code. Benchmarked against the same model given a context-optimisation skill. Solo capstone.</p>
-                <ul class="chips" aria-label="Stack"><li>Python</li><li>LLM evaluation</li><li>Hugging Face Spaces</li></ul>
+li>LLM evaluation</li><li>Hugging Face Spaces</li></ul>
               </div>
               <span class="project-cta">Repo<span aria-hidden="true">↗</span></span>
             </a>
@@ -207,15 +215,15 @@
           <ul class="skill-list">
             <li><span class="skill">TypeScript</span><span class="skill-proof">Startup Checker · Detective Game · this site</span></li>
             <li><span class="skill">Next.js (App Router)</span><span class="skill-proof">Startup Checker · Detective Game</span></li>
-            <li><span class="skill">Python</span><span class="skill-proof">Arbitrage research · Token Optimiser</span></li>
+            <li><span class="skill">Python</span><span class="skill-proof">Headroom · arbitrage research</span></li>
             <li><span class="skill">Multi-agent design &amp; MCP</span><span class="skill-proof">Startup Checker</span></li>
             <li><span class="skill">LangChain.js &amp; RAG</span><span class="skill-proof">Detective Game</span></li>
-            <li><span class="skill">LLM APIs &amp; evaluation</span><span class="skill-proof">OpenAI in two shipped apps · Token Optimiser</span></li>
+            <li><span class="skill">LLM APIs &amp; evaluation</span><span class="skill-proof">OpenAI in two shipped apps · Headroom benchmarks</span></li>
             <li><span class="skill">Async data pipelines</span><span class="skill-proof">httpx · websockets · pydantic · SQLite</span></li>
             <li><span class="skill">Testing</span><span class="skill-proof">pytest on the arbitrage collectors</span></li>
             <li><span class="skill">Flask · HTML/CSS</span><span class="skill-proof">Earlier web projects</span></li>
             <li><span class="skill">Three.js · GSAP · WebGL shaders</span><span class="skill-proof">The particle field behind this page</span></li>
-            <li><span class="skill">Agentic coding (Claude Code)</span><span class="skill-proof">Daily workflow</span></li>
+            <li><span class="skill">Agentic coding (Claude Code)</span><span class="skill-proof">Daily workflow · building the Headroom mod</span></li>
             <li><span class="skill">Coaching &amp; leadership</span><span class="skill-proof">12 lesson plans · team co-captain</span></li>
           </ul>
         </div>
@@ -246,7 +254,7 @@
             <ul class="role-proof">
               <li>Researcher → planner → critic agent pipeline over MCP</li>
               <li>RAG with per-character document access in a playable game</li>
-              <li>An evaluator that measures cost, speed and quality of token strategies</li>
+              <li>A model router and token analytics for Claude Code (Headroom)</li>
             </ul>
           </article>
         </div>
@@ -256,8 +264,7 @@
           <p class="cta-title">Let's build something<span class="name-dot">.</span></p>
           <div class="cta-actions">
             <a class="btn btn-primary btn-lg" href="https://github.com/yoshibrownies" target="_blank" rel="noopener">github.com/yoshibrownies<span aria-hidden="true">↗</span></a>
-            <!-- PLACEHOLDER: replace with a real mailto: link before publishing. Kept visible on purpose. -->
-            <span class="placeholder-chip" title="Placeholder — add an email address in index.html">[ email — add before launch ]</span>
+            <a class="btn btn-ghost btn-lg" href="mailto:yoshi.joshua.briones@gmail.com">yoshi.joshua.briones@gmail.com</a>
           </div>
         </div>
       </section>

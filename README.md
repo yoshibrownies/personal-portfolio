@@ -42,7 +42,3 @@ No images, stock assets or icon fonts. Every visual is code.
 - No WebGL or a lost context: the canvas is hidden; the page is complete without it.
 - Split headings keep an `aria-label` with the real text; split words are `aria-hidden`.
 - Skip link, visible focus, keyboard-operable chapter rail.
-
-## Before publishing
-
-- `index.html` has a visible `[ email — add before launch ]` placeholder in the Roles section. Replace it with a real `mailto:` link.
