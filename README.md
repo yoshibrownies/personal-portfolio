@@ -2,6 +2,8 @@
 
 Single-page portfolio: **Home → Projects → About → Roles**, scrolled in that order.
 
+**Live:** https://yoshibrownies.github.io/personal-portfolio/
+
 A procedural Three.js particle field sits behind the page and morphs once per chapter:
 
 | Chapter | Field shape | Meaning |
@@ -25,6 +27,12 @@ npm run build      # type-check (tsc --noEmit) + production build to dist/
 npm run preview    # serve the production build
 npm run typecheck
 ```
+
+## Deploy
+
+Every push to `main` runs `.github/workflows/deploy.yml`: it builds the site and publishes `dist/` to
+GitHub Pages. The production build is served from `/personal-portfolio/` (set as `base` in
+`vite.config.ts`); `npm run preview` serves it the same way at http://localhost:4173/personal-portfolio/.
 
 ## Stack
 
