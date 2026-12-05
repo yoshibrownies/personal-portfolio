@@ -4,7 +4,7 @@
  *
  *   0 Thought   — a folded, soft cloud (an idea before it has a shape)
  *   1 Structure — five project slabs that fly in and lock into a stack
- *   2 Mind      — a brain: winding gyri, Sylvian fissure, temporal lobe, small cerebellum
+ *   2 Mind      — a brain: winding gyri, Sylvian fissure, temporal lobe, cerebellum, one surface
  *   3 Engine    — two meshing gears (they turn in the shader as you scroll)
  */
 
@@ -208,7 +208,7 @@ export type BrainCloud = { positions: Float32Array; shade: Float32Array };
 /**
  * A brain modelled on a lateral-view reference: thick winding gyri separated by narrow, deep
  * sulci, a pronounced lateral (Sylvian) fissure with the temporal lobe bulging below it, and a
- * small striated cerebellum tucked under the occipital lobe.
+ * cerebellum grown out of the same surface at the lower back (fine folia, no separate lobes).
  * Gyri come from the zero-crossings of domain-warped 3D noise; each gyrus is pushed outward with a
  * rounded profile and shaded brightest along its crest, so the folds read as raised tubes.
  * `shade` (0..1) carries that crest shading plus a fixed light.
@@ -228,8 +228,8 @@ export function anatomicalBrain(count: number, rand: Rand): BrainCloud {
     let pz: number;
     let sh: number;
 
-    if (rand() < 0.9) {
-      // ---- cerebrum: one hemisphere per side (outer surface), front = +x
+    {
+      // ---- one continuous surface per hemisphere (outer side), front = +x
       const side = rand() < 0.5 ? -1 : 1;
       const [dx, dy, dz0] = randomDir(rand);
       const dz = Math.abs(dz0) * side;
@@ -245,6 +245,10 @@ export function anatomicalBrain(count: number, rand: Rand): BrainCloud {
       const temporal = Math.exp(-((dx - 0.05) ** 2) * 3.2 - (dy + 0.62) ** 2 * 7);
       y -= temporal * 0.12;
       z += side * temporal * 0.1;
+      // cerebellum, grown out of the same surface at the lower back (no separate lobes)
+      const cereb = Math.exp(-((dx + 0.78) ** 2) * 7 - (dy + 0.62) ** 2 * 9);
+      x -= cereb * 0.1;
+      y -= cereb * 0.1;
 
       // gyri: zero-crossings of domain-warped noise give thick, winding folds
       const w = 0.75 * noise(x * 1.4 + 7, y * 1.4 + 1, z * 1.4 + side * 5);
@@ -252,6 +256,13 @@ export function anatomicalBrain(count: number, rand: Rand): BrainCloud {
       const a = Math.abs(n);
       let groove = Math.max(0, 1 - a / 0.075); // 1 at the centre of a sulcus
       let crest = Math.sqrt(Math.min(1, a / 0.2)); // rounded gyrus profile: 0 at edges, 1 on top
+      // in the cerebellum region the folds become fine horizontal folia
+      if (cereb > 0.08) {
+        const f = Math.abs(Math.sin((y + 0.04 * Math.sin(z * 6)) * 46));
+        const k = Math.min(1, (cereb - 0.08) / 0.3);
+        groove = groove * (1 - k) + Math.max(0, 1 - f / 0.22) * k;
+        crest = crest * (1 - k) + Math.sqrt(Math.min(1, f / 0.6)) * k * 0.8;
+      }
 
       // lateral (Sylvian) fissure: deep groove rising from the front-bottom toward the back-middle
       const fy = -0.28 + (0.75 - x) * 0.22;
@@ -279,22 +290,6 @@ export function anatomicalBrain(count: number, rand: Rand): BrainCloud {
       px = x + 0.08;
       py = y + 0.14;
       pz = z + side * 0.035; // longitudinal fissure between the hemispheres
-    } else {
-      // ---- cerebellum: two small lobes under the back, with fine curved folia
-      const side = rand() < 0.5 ? -1 : 1;
-      const [dx, dy, dz] = randomDir(rand);
-      if (dy > 0.3) continue; // top is hidden under the occipital lobe
-      const t = dy + 0.18 * dx + 0.05 * Math.sin(dz * 5);
-      const folia = Math.abs(Math.sin(t * 36));
-      if (folia < 0.35) continue; // thin dark lines between the folia
-      const x = dx * 0.42;
-      const y = dy * 0.3;
-      const z = dz * 0.36 + side * 0.3;
-      const lambert = Math.max(0, dx * L[0] + dy * L[1] + dz * L[2]);
-      sh = (0.3 + 0.45 * lambert) * (0.5 + 0.5 * folia);
-      px = x - 0.86;
-      py = y - 0.5;
-      pz = z;
     }
     positions[i * 3] = px;
     positions[i * 3 + 1] = py;
