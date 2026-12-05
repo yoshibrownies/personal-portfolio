@@ -4,7 +4,7 @@
  *
  *   0 Thought   — a folded, soft cloud (an idea before it has a shape)
  *   1 Structure — five project slabs that fly in and lock into a stack
- *   2 Mind      — a brain: two hemispheres with 3D sulci and baked shading
+ *   2 Mind      — a brain: winding gyri, Sylvian fissure, temporal lobe, small cerebellum
  *   3 Engine    — two meshing gears (they turn in the shader as you scroll)
  */
 
@@ -206,15 +206,18 @@ function makeNoise(rand: Rand) {
 export type BrainCloud = { positions: Float32Array; shade: Float32Array };
 
 /**
- * A brain (cerebrum only). Sulci are real grooves: the zero-crossings of 3D noise (thin, meandering
- * lines) are pushed into the surface, plus the lateral and central sulci as named landmarks.
- * `shade` (0..1) darkens grooves and the side facing away from a fixed light, for a sculpted look.
+ * A brain modelled on a lateral-view reference: thick winding gyri separated by narrow, deep
+ * sulci, a pronounced lateral (Sylvian) fissure with the temporal lobe bulging below it, and a
+ * small striated cerebellum tucked under the occipital lobe.
+ * Gyri come from the zero-crossings of domain-warped 3D noise; each gyrus is pushed outward with a
+ * rounded profile and shaded brightest along its crest, so the folds read as raised tubes.
+ * `shade` (0..1) carries that crest shading plus a fixed light.
  */
 export function anatomicalBrain(count: number, rand: Rand): BrainCloud {
   const positions = new Float32Array(count * 3);
   const shade = new Float32Array(count);
   const noise = makeNoise(rand);
-  const light = [0.45, 0.75, 0.48];
+  const light = [0.4, 0.75, 0.55];
   const ll = Math.hypot(light[0], light[1], light[2]);
   const L = light.map((v) => v / ll);
 
@@ -225,49 +228,73 @@ export function anatomicalBrain(count: number, rand: Rand): BrainCloud {
     let pz: number;
     let sh: number;
 
-    {
-      // cerebrum (the whole shape): one hemisphere per side, outer surface only, flat base, fuller at the top-back
+    if (rand() < 0.9) {
+      // ---- cerebrum: one hemisphere per side (outer surface), front = +x
       const side = rand() < 0.5 ? -1 : 1;
       const [dx, dy, dz0] = randomDir(rand);
       const dz = Math.abs(dz0) * side;
-      const ex = 1.55;
-      const ey = dy < 0 ? 0.6 : 1.0 + 0.1 * Math.cos(dx * 2.0 - 0.4);
-      const ez = 0.66;
+      const ex = dx > 0 ? 1.36 : 1.26; // fuller frontal lobe
+      const ey = dy < 0 ? 0.74 : 1.0 - 0.08 * Math.max(0, -dx); // dome lowers toward the occipital lobe
+      const ez = 0.6 + 0.06 * Math.max(0, dy);
       let x = dx * ex;
       let y = dy * ey;
       let z = dz * ez;
-      // temporal lobe bulges down and out at the lower front
-      const temporal = Math.exp(-((dx - 0.2) ** 2) * 6 - (dy + 0.5) ** 2 * 9);
-      y -= temporal * 0.2;
+      // frontal lobe underside sits a little higher than the temporal lobe
+      if (dx > 0.35 && dy < -0.15) y *= 0.82;
+      // temporal lobe: bulges down and out below the fissure
+      const temporal = Math.exp(-((dx - 0.05) ** 2) * 3.2 - (dy + 0.62) ** 2 * 7);
+      y -= temporal * 0.12;
       z += side * temporal * 0.1;
 
-      // sulci: thin meandering grooves from two noise octaves (zero-crossings)
-      const n1 = noise(x * 1.9 + 11, y * 1.9, z * 1.9 + side * 3.1);
-      const n2 = noise(x * 3.8 + 5, y * 3.8 + 7, z * 3.8);
-      const groove1 = Math.pow(Math.max(0, 1 - Math.abs(n1) * 4.2), 1.5);
-      const groove2 = Math.pow(Math.max(0, 1 - Math.abs(n2) * 6), 1.5) * 0.45;
-      // landmarks: lateral sulcus (separates the temporal lobe) and central sulcus (top, front-to-back middle)
-      const lateral = dz0 !== 0 && dx > -0.35 && dx < 0.95 ? Math.exp(-(((dy + 0.12 - 0.3 * dx) / 0.05) ** 2)) : 0;
-      const central = dy > -0.1 ? Math.exp(-(((dx - 0.1 + 0.25 * dy) / 0.045) ** 2)) : 0;
-      const groove = Math.min(1, groove1 + groove2 + lateral * 1.2 + central * 0.9);
-      // fewer points sit deep in a groove, so the gyri read as raised lobes
-      if (rand() < groove * 0.85) continue;
+      // gyri: zero-crossings of domain-warped noise give thick, winding folds
+      const w = 0.75 * noise(x * 1.4 + 7, y * 1.4 + 1, z * 1.4 + side * 5);
+      const n = noise(x * 3.2 + w, y * 3.2 + w * 0.8 + 2, z * 3.2 + side * 9 - w);
+      const a = Math.abs(n);
+      let groove = Math.max(0, 1 - a / 0.075); // 1 at the centre of a sulcus
+      let crest = Math.sqrt(Math.min(1, a / 0.2)); // rounded gyrus profile: 0 at edges, 1 on top
 
-      // push inward along the surface normal (approximated by the scaled direction)
+      // lateral (Sylvian) fissure: deep groove rising from the front-bottom toward the back-middle
+      const fy = -0.28 + (0.75 - x) * 0.22;
+      if (x > -0.45 && x < 0.95 && dz0 !== 0) {
+        const fis = Math.exp(-(((y - fy) / 0.06) ** 2));
+        groove = Math.max(groove, fis);
+        crest *= 1 - fis;
+      }
+      // points gather on the gyrus crests and thin out toward the sulci, so each fold reads as a tube
+      if (rand() < groove * 0.95) continue;
+      if (rand() > 0.12 + 0.88 * crest) continue;
+
+      // push along the surface normal: crests out, sulci in
       const nx = dx / ex;
       const ny = dy / ey;
       const nz = dz / ez;
       const nl = Math.hypot(nx, ny, nz) || 1;
-      const depth = 0.16 * groove - 0.025 * (1 - groove);
-      x -= (nx / nl) * depth;
-      y -= (ny / nl) * depth;
-      z -= (nz / nl) * depth;
+      const disp = 0.1 * crest - 0.12 * groove - 0.05;
+      x += (nx / nl) * disp;
+      y += (ny / nl) * disp;
+      z += (nz / nl) * disp;
 
       const lambert = Math.max(0, (nx * L[0] + ny * L[1] + nz * L[2]) / nl);
-      sh = (0.5 + 0.5 * lambert) * (1 - 0.85 * groove);
-      px = x + 0.1;
-      py = y + 0.08;
-      pz = z + side * 0.04; // longitudinal fissure between the hemispheres
+      sh = (0.4 + 0.6 * lambert) * (0.22 + 0.78 * crest) * (1 - 0.8 * groove);
+      px = x + 0.08;
+      py = y + 0.14;
+      pz = z + side * 0.035; // longitudinal fissure between the hemispheres
+    } else {
+      // ---- cerebellum: two small lobes under the back, with fine curved folia
+      const side = rand() < 0.5 ? -1 : 1;
+      const [dx, dy, dz] = randomDir(rand);
+      if (dy > 0.3) continue; // top is hidden under the occipital lobe
+      const t = dy + 0.18 * dx + 0.05 * Math.sin(dz * 5);
+      const folia = Math.abs(Math.sin(t * 36));
+      if (folia < 0.35) continue; // thin dark lines between the folia
+      const x = dx * 0.42;
+      const y = dy * 0.3;
+      const z = dz * 0.36 + side * 0.3;
+      const lambert = Math.max(0, dx * L[0] + dy * L[1] + dz * L[2]);
+      sh = (0.3 + 0.45 * lambert) * (0.5 + 0.5 * folia);
+      px = x - 0.86;
+      py = y - 0.5;
+      pz = z;
     }
     positions[i * 3] = px;
     positions[i * 3 + 1] = py;

@@ -151,7 +151,9 @@ const vertex = /* glsl */ `
     float size = uSize * (0.55 + aSeed * aSeed * 0.9) * (1.0 + vBlur * 0.6);
     gl_PointSize = size * uPixelRatio / depth;
 
-    vAccent = max(aAccent, vGlow);
+    // no scattered orange specks on the brain: they hide the folds
+    float mindStage = seg(uProgress, 1.0) * (1.0 - seg(uProgress, 2.0));
+    vAccent = max(aAccent * (1.0 - mindStage), vGlow);
     vTint = aTint;
     vDepth = clamp((depth - 3.0) / 8.0, 0.0, 1.0);
     vSeed = aSeed;
@@ -187,8 +189,8 @@ const fragment = /* glsl */ `
     col += core * 0.15 * (1.0 - vBlur); // hot centre
 
     float twinkle = 0.86 + 0.14 * sin(uTime * (1.2 + vSeed * 2.6) + vSeed * 60.0);
-    col *= 0.62 + 0.38 * vShade;
-    float alpha = shape * uOpacity * twinkle * (0.4 + 0.6 * vShade);
+    col *= 0.55 + 0.45 * vShade;
+    float alpha = shape * uOpacity * twinkle * (0.12 + 0.88 * vShade * vShade);
     alpha *= mix(1.0, 0.5, vDepth) / (1.0 + vBlur * 1.2);
     alpha *= mix(0.6, 1.15, vAccent);
     gl_FragColor = vec4(col, alpha);
@@ -387,14 +389,14 @@ export class Field {
       return [
         { x: 0, y: 0.35, scale: 0.78, opacity: 0.66, cam: [0, 0, 7.5], tiltX: 0, facing: 0, yaw: 0 },
         { x: 0, y: 0, scale: 0.6, opacity: 0.42, cam: [0, 0.3, 7.6], tiltX: 0.5, facing: 1, yaw: 0.6 },
-        { x: 0, y: 0.1, scale: 0.8, opacity: 0.85, cam: [0, 0.2, 7.2], tiltX: 0.12, facing: 0, yaw: 0 },
+        { x: 0, y: 0.1, scale: 0.8, opacity: 1.3, cam: [0, 0.2, 7.2], tiltX: 0.12, facing: 0, yaw: 0 },
         { x: 0, y: 0.2, scale: 0.72, opacity: 0.4, cam: [0, 0, 7.4], tiltX: 0, facing: 1, yaw: 0 },
       ];
     }
     return [
       { x: 1.25, y: 0.1, scale: 1.05, opacity: 0.95, cam: [0, 0, 7.5], tiltX: 0, facing: 0, yaw: 0 },
       { x: 1.0, y: -0.05, scale: 0.95, opacity: 0.62, cam: [0, 0.4, 7.2], tiltX: 0.55, facing: 1, yaw: 0.6 },
-      { x: 1.05, y: 0.05, scale: 1.15, opacity: 1.1, cam: [0.4, 0.3, 7.0], tiltX: 0.12, facing: 0, yaw: 0 },
+      { x: 1.05, y: 0.05, scale: 1.1, opacity: 1.7, cam: [0.4, 0.3, 7.0], tiltX: 0.12, facing: 0, yaw: 0 },
       { x: 1.2, y: 0.05, scale: 1.0, opacity: 0.5, cam: [0, -0.2, 7.0], tiltX: 0, facing: 1, yaw: 0 },
     ];
   }
