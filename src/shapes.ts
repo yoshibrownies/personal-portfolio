@@ -4,7 +4,7 @@
  *
  *   0 Thought   — a folded, soft cloud (an idea before it has a shape)
  *   1 Structure — five project slabs that fly in and lock into a stack
- *   2 Mind      — an anatomical brain: two hemispheres with gyri, cerebellum, brainstem
+ *   2 Mind      — a brain: two hemispheres with 3D sulci and baked shading
  *   3 Engine    — two meshing gears (they turn in the shader as you scroll)
  */
 
@@ -206,7 +206,7 @@ function makeNoise(rand: Rand) {
 export type BrainCloud = { positions: Float32Array; shade: Float32Array };
 
 /**
- * An anatomical brain. Sulci are real grooves: the zero-crossings of 3D noise (thin, meandering
+ * A brain (cerebrum only). Sulci are real grooves: the zero-crossings of 3D noise (thin, meandering
  * lines) are pushed into the surface, plus the lateral and central sulci as named landmarks.
  * `shade` (0..1) darkens grooves and the side facing away from a fixed light, for a sculpted look.
  */
@@ -220,14 +220,13 @@ export function anatomicalBrain(count: number, rand: Rand): BrainCloud {
 
   let i = 0;
   while (i < count) {
-    const r = rand();
     let px: number;
     let py: number;
     let pz: number;
     let sh: number;
 
-    if (r < 0.86) {
-      // cerebrum: one hemisphere per side, outer surface only, flat base, fuller at the top-back
+    {
+      // cerebrum (the whole shape): one hemisphere per side, outer surface only, flat base, fuller at the top-back
       const side = rand() < 0.5 ? -1 : 1;
       const [dx, dy, dz0] = randomDir(rand);
       const dz = Math.abs(dz0) * side;
@@ -267,31 +266,8 @@ export function anatomicalBrain(count: number, rand: Rand): BrainCloud {
       const lambert = Math.max(0, (nx * L[0] + ny * L[1] + nz * L[2]) / nl);
       sh = (0.5 + 0.5 * lambert) * (1 - 0.85 * groove);
       px = x + 0.1;
-      py = y + 0.22;
+      py = y + 0.08;
       pz = z + side * 0.04; // longitudinal fissure between the hemispheres
-    } else if (r < 0.97) {
-      // cerebellum: a rounded, tightly striped mass tucked under the back of the cerebrum
-      const [dx, dy, dz] = randomDir(rand);
-      if (dy > 0.45) continue; // hidden under the occipital lobe
-      const folia = Math.abs(Math.sin(dy * 26 + 0.8 * Math.sin(dz * 3.5)));
-      if (folia < 0.55) continue; // points only on the folia ridges, so it reads as stripes
-      const x = dx * 0.5;
-      const y = dy * 0.4;
-      const z = dz * 0.8;
-      const lambert = Math.max(0, dx * L[0] + dy * L[1] + dz * L[2]);
-      sh = 0.45 + 0.45 * lambert;
-      px = x - 0.92;
-      py = y - 0.38;
-      pz = z;
-    } else {
-      // brainstem: short and slender, mostly in shadow
-      const t = rand();
-      const a = rand() * Math.PI * 2;
-      const rad = 0.12 - t * 0.03;
-      px = -0.28 - t * 0.14 + Math.cos(a) * rad;
-      py = -0.36 - t * 0.55;
-      pz = Math.sin(a) * rad;
-      sh = 0.3 + 0.25 * Math.max(0, Math.cos(a - 0.8));
     }
     positions[i * 3] = px;
     positions[i * 3 + 1] = py;

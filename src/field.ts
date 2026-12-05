@@ -387,14 +387,14 @@ export class Field {
       return [
         { x: 0, y: 0.35, scale: 0.78, opacity: 0.66, cam: [0, 0, 7.5], tiltX: 0, facing: 0, yaw: 0 },
         { x: 0, y: 0, scale: 0.6, opacity: 0.42, cam: [0, 0.3, 7.6], tiltX: 0.5, facing: 1, yaw: 0.6 },
-        { x: 0, y: 0.1, scale: 0.78, opacity: 0.85, cam: [0, 0.2, 7.2], tiltX: 0.1, facing: 1, yaw: 0.45 },
+        { x: 0, y: 0.1, scale: 0.8, opacity: 0.85, cam: [0, 0.2, 7.2], tiltX: 0.12, facing: 0, yaw: 0 },
         { x: 0, y: 0.2, scale: 0.72, opacity: 0.4, cam: [0, 0, 7.4], tiltX: 0, facing: 1, yaw: 0 },
       ];
     }
     return [
       { x: 1.25, y: 0.1, scale: 1.05, opacity: 0.95, cam: [0, 0, 7.5], tiltX: 0, facing: 0, yaw: 0 },
       { x: 1.0, y: -0.05, scale: 0.95, opacity: 0.62, cam: [0, 0.4, 7.2], tiltX: 0.55, facing: 1, yaw: 0.6 },
-      { x: 1.05, y: 0, scale: 1.12, opacity: 1.1, cam: [0.4, 0.3, 7.0], tiltX: 0.1, facing: 1, yaw: 0.45 },
+      { x: 1.05, y: 0.05, scale: 1.15, opacity: 1.1, cam: [0.4, 0.3, 7.0], tiltX: 0.12, facing: 0, yaw: 0 },
       { x: 1.2, y: 0.05, scale: 1.0, opacity: 0.5, cam: [0, -0.2, 7.0], tiltX: 0, facing: 1, yaw: 0 },
     ];
   }
@@ -473,8 +473,9 @@ export class Field {
     p.y += (p.ty - p.y) * k;
     p.strength += (p.tStrength - p.strength) * (1 - Math.pow(0.02, dt));
 
-    // idle spin plus extra spin from scroll speed
-    this.spin += dt * (0.06 + s.velocity * 0.9);
+    // idle spin plus extra from scroll speed; the brain (Mind stage) turns noticeably faster
+    const mindWeight = Math.max(0, 1 - Math.abs(this.progress - 2));
+    this.spin += dt * (0.06 + mindWeight * 0.32 + s.velocity * 0.9);
 
     this.applyPose(this.elapsed);
     this.renderer.render(this.scene, this.camera);
