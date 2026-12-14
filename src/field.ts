@@ -75,7 +75,7 @@ const vertex = /* glsl */ `
   uniform float uProgress;
   uniform float uGear;
   uniform float uAssemble; // 0..1 through the Projects section
-  uniform vec3 uSlabFrom[5]; // where each slab starts its flight
+  uniform vec3 uSlabFrom[6]; // where each slab starts its flight
   uniform float uTime;
   uniform float uSize;
   uniform float uPixelRatio;
@@ -110,7 +110,7 @@ const vertex = /* glsl */ `
 
     // module stack: slab k flies in from uSlabFrom[k] and locks while its card scrolls past
     float k = aSlab;
-    float st = k * 0.16;
+    float st = k * 0.13;
     float lock = smoothstep(st, st + 0.3, uAssemble);
     float fly = 1.0 - lock;
     vec3 stackPos = aB + uSlabFrom[int(k + 0.5)] * fly * fly;
@@ -320,6 +320,7 @@ export class Field {
             new Vector3(-1.0, 3.6, 1.5),
             new Vector3(3.5, 2.8, 2.0),
             new Vector3(-3.5, 3.2, -2.0),
+            new Vector3(4.0, -1.8, 1.0),
           ],
         },
         uTime: { value: 0 },
