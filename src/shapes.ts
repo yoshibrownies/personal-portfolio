@@ -3,7 +3,7 @@
  * Every shape returns `count * 3` floats so the shader can morph between them 1:1.
  *
  *   0 Thought   — a folded, soft cloud (an idea before it has a shape)
- *   1 Structure — five project slabs that fly in and lock into a stack
+ *   1 Structure — six project slabs that fly in and lock into a stack
  *   2 Mind      — a brain: winding gyri, Sylvian fissure, temporal lobe, cerebellum, one surface
  *   3 Engine    — two meshing gears (they turn in the shader as you scroll)
  */
@@ -50,10 +50,10 @@ export function thoughtCloud(count: number, rand: Rand): Float32Array {
 
 export type StackCloud = { positions: Float32Array; slab: Float32Array };
 
-export const SLABS = 5;
+export const SLABS = 6;
 
 /**
- * Five stacked slabs, one per project (bottom = first card). Each top face carries its own
+ * Six stacked slabs, one per project (bottom = first card). Each top face carries its own
  * pattern so the layers read as different modules. `slab` holds the index; the shader flies
  * each slab in from its own direction and locks it into place as the Projects section scrolls.
  */
@@ -64,9 +64,9 @@ export function moduleStack(count: number, rand: Rand): StackCloud {
   const D = 1.55;
   const Hs = 0.16;
   const gap = 0.3;
-  const y0 = -0.62;
+  const y0 = -0.77; // keeps the taller stack centred
 
-  // circuit traces for slab 4: fixed manhattan segments in top-face uv space
+  // circuit traces for the last slab: fixed manhattan segments in top-face uv space
   const traces: [number, number, number, number][] = [];
   for (let t = 0; t < 14; t++) {
     const u = 0.08 + rand() * 0.84;
@@ -87,6 +87,8 @@ export function moduleStack(count: number, rand: Rand): StackCloud {
         return Math.hypot(((u * 12) % 1) - 0.5, ((v * 7) % 1) - 0.5) < 0.16;
       case 3: // diagonal hatching
         return Math.abs((((u * 1.6 + v) * 7) % 1) - 0.5) > 0.42;
+      case 4: // nested frames
+        return Math.abs(((Math.max(Math.abs(u - 0.5) * 1.6, Math.abs(v - 0.5)) * 9) % 1) - 0.5) > 0.4;
       default: // circuit traces with pads
         for (const [u1, v1, u2, v2] of traces) {
           const du = u2 - u1;
